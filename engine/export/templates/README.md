@@ -68,7 +68,16 @@ content (notices, continued values, N/A reasons, confirmed answers and passages,
 Section C, listed documents). `prepare_package` then adds the labelled record
 pages and the attached supporting documents in Section D order, each after a
 short header page. Form Part 1, the appendix and each attached document have
-their own bookmark. The API resolves files from this case's saved bytes
+their own bookmark. That package is what the policy evaluates and the officer reads.
+
+The applicant downloads it as two files cut from those exact bytes
+(`download.py`): `Variance-Application-<address or project>.pdf` is the Council
+form alone, with its live signature fields; `...-Supporting-Documents.pdf` holds
+every later page with its bookmarks, as the form asks for the form "in its
+entirety including all supporting documentation". The supporting file names its
+form's SHA-256 in `/BatatisSupportingFor`. When an officer uploads both, the
+reader joins them back into the one package and maps each pointer to the file
+and page the officer holds. The API resolves files from this case's saved bytes
 (`store=`); without a store, a repository-relative fixture path is read. An
 attachment that cannot be opened, including one that needs a password, becomes
 a named open item instead of pages.

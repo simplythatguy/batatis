@@ -135,7 +135,7 @@ def test_a_600_word_rationale_is_whole_and_a_long_address_grows_its_form_boxes(c
     from engine.tests.form_layout_helpers import drawn, segments
     from engine.models import Fact, Source
     case = demo_case('a-manufacturer-nailbase-sheathing', codes)
-    long = ' '.join(f'EXAMPLE rationale word {n}.' for n in range(150))   # 600 words
+    long = ' '.join(f'EXAMPLE wall word {n}.' for n in range(150))   # 600 words
     assert len(long.split()) == 600
     case.facts += [Fact(field=key, value=long, kind='pointed', status='confirmed',
                         source=Source(type='user_text', ref='test:applicant', quote=long))

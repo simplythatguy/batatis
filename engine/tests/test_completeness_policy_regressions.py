@@ -97,18 +97,18 @@ def test_topic_screen_covers_every_selection_in_either_order(context, descriptio
 
 @pytest.mark.parametrize('key', ['municipal_address', 'civic_address', 'municipalAddress', 'address'])
 @pytest.mark.parametrize('value,confirmed,kind,verdict', [
-    ('SYNTHETIC revised site', False, 'pointed', 'unclear'),
-    ('SYNTHETIC proposed site', False, 'proposed', 'unclear'),
+    ('SYNTHETIC 100 revised site', False, 'pointed', 'unclear'),
+    ('SYNTHETIC 100 proposed site', False, 'proposed', 'unclear'),
     ('', True, 'pointed', 'missing'),
     (None, True, 'exact', 'missing'),
-    ('SYNTHETIC current site', True, 'pointed', 'present'),
+    ('SYNTHETIC 100 current site', True, 'pointed', 'present'),
 ])
 def test_single_location_uses_one_current_logical_address(context, key, value, confirmed, kind, verdict):
     latest = fact(key, value, confirmed=confirmed, kind=kind, ref='SYNTHETIC current source')
     entry = review(context, Case(facts=[fact('pathway', 'alternative'),
-        fact('municipal_address', 'SYNTHETIC old site'), latest]))['single_location']
+        fact('municipal_address', 'SYNTHETIC 100 old site'), latest]))['single_location']
     assert entry['verdict'] == verdict
-    assert all(q['text'] != 'SYNTHETIC old site' for q in entry['quotes'])
+    assert all(q['text'] != 'SYNTHETIC 100 old site' for q in entry['quotes'])
     if verdict != 'present':
         assert entry['prompt']['field'] == key
         assert entry['prompt']['question']
@@ -122,7 +122,7 @@ def test_single_location_uses_one_current_logical_address(context, key, value, c
 ])
 def test_explicit_additional_location_keeps_its_current_state(context, value, confirmed, kind, verdict):
     entry = review(context, Case(facts=[fact('pathway', 'alternative'),
-        fact('municipal_address', 'SYNTHETIC primary site'),
+        fact('municipal_address', 'SYNTHETIC 100 primary site'),
         fact('additional_location', 'SYNTHETIC former second site'),
         fact('additional_location', value, confirmed=confirmed, kind=kind)]))['single_location']
     assert entry['verdict'] == verdict
@@ -163,7 +163,7 @@ def test_unresolved_professional_requirement_uses_current_engagement_source(cont
 
 @pytest.mark.parametrize('source_type', ['user_text', 'file', 'drawing'])
 def test_composite_quotes_keep_full_sources_even_when_refs_repeat(context, source_type):
-    first = fact('municipal_address', 'SYNTHETIC primary site', source_type=source_type,
+    first = fact('municipal_address', 'SYNTHETIC 100 primary site', source_type=source_type,
                  ref='SYNTHETIC shared source', page=7, bbox=(10, 20, 30, 40))
     second = fact('additional_location', 'SYNTHETIC additional site', source_type=source_type,
                   ref=first.source.ref, page=11, bbox=(50, 60, 70, 80))

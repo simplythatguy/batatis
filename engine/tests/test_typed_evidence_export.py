@@ -1,16 +1,15 @@
 """Facts-only document listings survive the real SCC form/appendix export path."""
-import io
 import sqlite3
 from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
-from pypdf import PdfReader
 
 from engine.api import create_app
 from engine.codes import Codes
 from engine.export import form_path
 from engine.store import CaseStore
+from engine.tests.download_fixtures import download, pages
 
 
 pytestmark = pytest.mark.skipif(not form_path().exists(), reason='private SCC form is not available')
@@ -38,14 +37,10 @@ def test_typed_document_titles_are_in_appendix_without_claiming_files_or_review(
                 assert saved.status_code == 200, saved.text
         before = client.get(f'/api/cases/{case_id}').json()
 
-        response = client.post(f'/api/cases/{case_id}/export', json={'draft': True})
-        assert response.status_code == 200, response.text[:300]
-        assert response.headers['content-type'] == 'application/pdf'
-        assert 'DRAFT' in response.headers['content-disposition']
-        reader = PdfReader(io.BytesIO(response.content))
-        pages = [' '.join((page.extract_text() or '').split()) for page in reader.pages]
+        (form_name, form_pdf), (_name, supporting) = download(client, f'/api/cases/{case_id}/export', draft=True)
+        assert form_name.endswith('-DRAFT.pdf')
         # Section D can span pages; a continuation need not repeat its heading.
-        appendix = ' '.join(pages[int(reader.metadata['/BatatisFormPages']):])
+        appendix = ' '.join(' '.join(text.split()) for text in pages(supporting))
         for index, title in enumerate(titles, start=1):
             assert title in appendix, f'Appendix D omitted {title}'
             assert f'D-{index}' in appendix
@@ -54,7 +49,7 @@ def test_typed_document_titles_are_in_appendix_without_claiming_files_or_review(
         if count == 24:
             assert 'appendix only; no file' not in appendix
             # The form grows its own boxes to keep every complete entry at normal size.
-            form = ' '.join(pages[:int(reader.metadata['/BatatisFormPages'])])
+            form = ' '.join(' '.join(text.split()) for text in pages(form_pdf))
             for index, title in enumerate(titles, start=1):
                 assert f'D-{index}: {title} - TEST applicant-listed organisation {index}' in form
             assert 'continued in Appendix D' not in form

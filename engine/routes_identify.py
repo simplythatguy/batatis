@@ -432,6 +432,10 @@ def create_router(cases: Callable[[], CaseBackend], code: Callable[[], Codes],
         reason = cards.model_reason(body.departure)
         if reason is None:
             raise HTTPException(422, 'Describe how the design differs; do not state that it complies or is safe')
+        from . import answer_check
+        verdict = answer_check.settled('journey.departure', body.departure, case=get_case(case_id))
+        if not verdict.ok:
+            raise HTTPException(422, verdict.reason)
         objectives, functions, missing = cards.terms(codes, record['id'])
 
         def write(case: Case):

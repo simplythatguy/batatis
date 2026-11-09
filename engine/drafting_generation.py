@@ -12,7 +12,7 @@ from .anthropic_json import UnreadableJson
 from .drafting_provider import DraftingProvider, DraftingUnavailable
 from .drafting_sources import ARTICLE, TITLES, SourceBundle
 from .models import new_id, now
-from .models_drafting import (WordingDraft, DraftClaim, DraftGeneration, DraftModel, DraftQuestion,
+from .models_drafting import (WordingDraft, DraftClaim, DraftGeneration, DraftModel, DraftQuestion, DraftCitation,
                               DraftingRecord, assembled_text, draft_passages)
 
 SYSTEM = """Write source-traceable APPLICANT DRAFTS for an Alberta alternative-solution application.
@@ -55,7 +55,10 @@ Every field must connect to actual project sources: in each field, at least one 
 a source whose kind is description, fact or document. When nothing in the project addresses a field,
 write one question that quotes the closest passage of the description or a fact and asks what is
 missing. Questions are gaps, never invented requirements.
-Every number in a claim or question must appear in that item's own quotes.
+Every number in a claim or question must appear in that item's own quotes, with its unit.
+Write about THIS project in plain words. Never restate what the code or guidance requires the analysis
+to contain ("The Code analysis must include…") as a claim: say what this project states, assumes or
+still needs. Do not start a claim with "Plan:" or "Assumption:"; the server adds that label.
 """
 
 AUDIT_SYSTEM = """Independently audit proposed applicant writing against ONLY the supplied sources.
@@ -239,6 +242,30 @@ def _audit(drafts: list[GeneratedField], provider: DraftingProvider, context: di
     return without(drafts, set(failed)), failed, step
 
 
+# A case statement the model could not ground still tells the applicant what is missing, in the
+# form's own terms, quoting their description. It never supplies the content itself.
+GAP_QUESTIONS = {
+    'process.rationale': ('Why do you want to build it this way instead of the code’s standard way?', 'applicant'),
+    'process.risk_assessment': ('What could go wrong because of this change, and how likely is it?', 'professional'),
+    'process.mitigating_measures': ('What will you add or change so the design keeps people as safe as the code’s standard way?', 'applicant'),
+    'process.assumptions_and_limits': ('What does your plan rely on, and when would it stop applying?', 'professional'),
+    'process.maintenance_operation': ('What upkeep or checks does this design need after it is built, or is none needed?', 'applicant'),
+    'process.qualifications': ('Who is responsible for this design, and what registration do they hold (for example P.Eng. with APEGA)? Say none yet if nobody is engaged.', 'applicant'),
+}
+
+
+def _gap_questions(fields: list[str], bundle: SourceBundle) -> dict[str, GeneratedField]:
+    described = next((s for s in bundle.sources if s.kind == 'description' and s.text.strip()), None)
+    if described is None:
+        return {}
+    quote = re.split(r'(?<=[.!?])\s+', described.text.strip(), maxsplit=1)[0]
+    why = 'The form asks for this, and nothing you have given Batatis says it yet.'
+    return {field: GeneratedField(field=field, claims=[], questions=[DraftQuestion(
+                text=GAP_QUESTIONS[field][0], why=why, routed_to=GAP_QUESTIONS[field][1],
+                sources=[DraftCitation(source_id=described.id, quote=quote)])])
+            for field in fields if field in GAP_QUESTIONS}
+
+
 def _title(field: str) -> str:
     return TITLES.get(field, 'Provision ' + field.removeprefix('section_c.').removesuffix('.explanation'))
 
@@ -285,6 +312,8 @@ def generate(bundle: SourceBundle, provider: DraftingProvider) -> DraftingRecord
             break
         if len(done) == len(bundle.inputs.fields):
             break
+    if done:      # a failed provider still reports unavailable; gaps are filled only beside real drafts
+        done |= _gap_questions([f for f in bundle.inputs.fields if f not in done], bundle)
     if not done:
         raise DraftingUnavailable('Drafting unavailable: generation or grounding validation failed; no writing was saved.') from last_error
     batch = [done[field] for field in bundle.inputs.fields if field in done]

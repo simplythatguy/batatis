@@ -16,7 +16,7 @@ function heldFetch() {
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const draftPdf = () => new Response("%PDF-1.7", {
-  status: 200, headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="case_1-scc-variance-DRAFT.pdf"' },
+  status: 200, headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="Variance-Application-Example-Way-DRAFT.pdf"' },
 });
 
 function exports() {
@@ -36,7 +36,7 @@ test("the preview and the draft download both wait for a long export to finish",
   held[1].respond(draftPdf());
   assert.deepEqual(await preview, { kind: "too_large", page_count: 801, pdf_bytes: 3_704_527 });
   const file = await download;
-  assert.equal(file.filename, "case_1-scc-variance-DRAFT.pdf");
+  assert.equal(file.filename, "Variance-Application-Example-Way-DRAFT.pdf");
   assert.equal(await file.blob.text(), "%PDF-1.7");
 });
 
@@ -71,4 +71,18 @@ test("the caller's own cancellation still ends the preview", async () => {
   const preview = createEngine("http://engine.test").exportPreview("case_1", ctl.signal);
   ctl.abort();
   await assert.rejects(preview, (e: unknown) => !(e instanceof EngineError) && (e as Error).name === "AbortError");
+});
+
+test("the form and its supporting documents are two downloads, each with its own name", async () => {
+  const bodies: unknown[] = [];
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response("%PDF-1.7", { status: 200, headers: { "content-type": "application/pdf" } });
+  }) as typeof fetch;
+  const api = createEngine("http://engine.test");
+  const form = await api.exportPdf("case_1", false);
+  const supporting = await api.exportPdf("case_1", true, undefined, "supporting");
+  assert.deepEqual(bodies, [{ draft: false, part: "form" }, { draft: true, part: "supporting" }]);
+  assert.equal(form.filename, "Variance-Application-case_1.pdf");
+  assert.equal(supporting.filename, "Variance-Application-case_1-Supporting-Documents-DRAFT.pdf");
 });

@@ -1,11 +1,10 @@
 """Terminal administrative refusal through real authenticated routes and SQLite."""
-from io import BytesIO
 
 import pytest
-from pypdf import PdfReader
 
 from engine.store import VersionConflict
 from engine.tests.case_builder_fixtures import fact
+from engine.tests.download_fixtures import download, pages
 from engine.tests.test_review import owned, scene  # noqa: F401 - isolated account fixture
 
 
@@ -78,9 +77,8 @@ def test_refusal_is_terminal_and_preserves_history_notices_and_pdf(scene):
     assert thread['messages'][-1]['body'] == 'SYNTHETIC notice after refusal.'
     assert owner.post(f'/cases/{case.id}/messages', json={'body': 'SYNTHETIC prohibited applicant reply.'}).status_code == 403
     for draft in (True, False):
-        pdf = owner.post(f'/cases/{case.id}/export', json={'draft': draft})
-        assert pdf.status_code == 200 and pdf.headers['content-type'] == 'application/pdf', pdf.text[:100]
-        text = '\n'.join(page.extract_text() for page in PdfReader(BytesIO(pdf.content)).pages)
+        text = '\n'.join(page for _name, data in download(owner, f'/cases/{case.id}/export', draft=draft)
+                          for page in pages(data))
         assert case.title in text  # The final saved application, never a generated refusal rationale.
         assert REASON not in text  # The text review record preserves the decision separately.
     stable = store.get(case.id).model_dump()

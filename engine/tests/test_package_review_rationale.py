@@ -74,7 +74,7 @@ def test_saved_case_rationale_uses_the_latest_applicant_passage(codes, alias, st
     case.facts = [f for f in case.facts if f.field != 'rationale']
     if state != 'absent':
         case.facts.append(fact('rationale', 'SYNTHETIC earlier reason.'))
-        case.facts.append(fact(alias, '' if state == 'blank' else 'SYNTHETIC latest reason.',
+        case.facts.append(fact(alias, '' if state == 'blank' else 'SYNTHETIC latest reason for the wall.',
                                status='unconfirmed' if state == 'unconfirmed' else 'confirmed'))
     before = case.model_dump(mode='json')
     parts = review_case(case, codes)
@@ -82,7 +82,7 @@ def test_saved_case_rationale_uses_the_latest_applicant_passage(codes, alias, st
     reading = next(f for f in parts.fields if f.field == 'rationale')
     finding = next((f for f in parts.findings if f.field == 'rationale'), None)
     if state == 'present':
-        assert reading.status == 'present' and reading.value == 'SYNTHETIC latest reason.'
+        assert reading.status == 'present' and reading.value == 'SYNTHETIC latest reason for the wall.'
         assert reading.pointer.file == 'synthetic-applicant-fixture'
         assert finding is None
     else:
@@ -150,7 +150,7 @@ def _assert_officer_check(parts):
 
 def test_long_official_rationale_is_complete_or_an_officer_check(codes):
     ending = ' SYNTHETIC ending.'
-    rationale = ('SYNTHETIC applicant detail. ' * 400)[:8269 - len(ending)] + ending
+    rationale = ('SYNTHETIC wall detail. ' * 400)[:8269 - len(ending)] + ending
     case = sample_case(codes)
     case.facts = [f for f in case.facts if f.field != 'rationale'] + [fact('rationale', rationale)]
     pdf = export_case(case, codes=codes).pdf

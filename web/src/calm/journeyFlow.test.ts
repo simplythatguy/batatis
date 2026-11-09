@@ -270,24 +270,58 @@ test("an office link opens the office row in the sheet", async () => {
   m.h.unmount();
 });
 
-test("a rule card shows Continue once No or Not sure is picked, not only the keyboard shortcut", async () => {
-  const rule = {
-    id: "B:9.10.15.4.", provision_id: "9.10.15.4.", division: "B", title: "Glazed openings", role: "unresolved", disposition: "review",
-    applicability: "unknown", human_confirmed: false, confirmation_fingerprint: null, confirmation_reason: null, confirmed_at: null,
-    needs_review: true, source_status: "verified", citation: "NBC(AE) 2023 p2, Div B, Article 9.10.15.4.", quote: "Glazed openings.",
-    quote_provision_id: "9.10.15.4.(1)", pdf_page: 1, pdf_page_end: null, source_sha256: "abc", discoveries: [], evidence: [],
-    evidence_ids: [], conditions: [], review_reasons: [],
-  };
-  const identify = { mode: "live", narrowed: false, committed: [], choices: [], decisions: {}, articles: [], questions: [], requirements: [rule] };
-  const m = await mounted({ ...plannedCase("likely"), identify } as unknown as Case, `req-${rule.id}`);
-  for (const answer of ["does-not-apply", "not-sure"]) {
-    let tree = await m.render();
-    assert.equal(m.shown(tree).props.item.kind, "requirement");
-    m.shown(tree).props.onPick(answer);
-    tree = await m.render();
-    assert.equal(nodes(tree, (node) => node.type?.name === "OkRow")[0].props.primary, true, `${answer} waits for a reason and a visible Continue`);
-  }
+const ledgerRule = (provision: string, title: string) => ({
+  id: `B:${provision}`, provision_id: provision, division: "B", title, role: "unresolved", disposition: "review",
+  applicability: "unknown", human_confirmed: false, confirmation_fingerprint: null, confirmation_reason: null, confirmed_at: null,
+  needs_review: true, source_status: "verified", citation: `NBC(AE) 2023 p2, Div B, Article ${provision}`, quote: "A rule.",
+  quote_provision_id: `${provision}(1)`, pdf_page: 1, pdf_page_end: null, source_sha256: "abc", discoveries: [], evidence: [],
+  evidence_ids: [], conditions: [], review_reasons: [],
+});
+
+test("the rules card is one optional card: Continue moves on with every row unanswered", async () => {
+  const rules = ["9.10.15.4.", "9.10.14.4.", "9.10.14.5.", "9.10.12.4.", "9.10.15.2.", "9.10.11.2.", "9.10.15.1.", "9.10.15.3."].map((p) => ledgerRule(p, `Rule ${p}`));
+  const identify = { mode: "live", narrowed: false, committed: [], choices: [], decisions: {}, articles: [], questions: [], requirements: rules };
+  const m = await mounted({ ...plannedCase("likely"), identify } as unknown as Case, "code-ledger");
+  let tree = await m.render();
+  const item = m.shown(tree).props.item;
+  assert.equal(item.kind, "code-ledger");
+  assert.equal(item.requirements.length, 6, "a fixed few rules on one card, not a card per rule");
+  const ok = nodes(tree, (node) => node.type?.name === "OkRow")[0];
+  assert.equal(ok.props.primary, true);
+  assert.equal(ok.props.disabled, false, "nothing on the card must be answered to go on");
+  ok.props.onOk();
+  tree = await m.render();
+  assert.notEqual(m.shown(tree)?.props.item.kind, "code-ledger");
+  assert.ok(!deck.buildDeck(m.case(), []).some((i) => (i.kind as string) === "requirement"), "no per-rule card follows");
+  assert.ok(m.session().seen.includes("code-ledger") || m.session().index > 0, "the card was passed, unanswered rows and all");
   m.h.unmount();
+});
+
+test("each rule row saves in one tap, with no reason required, and a reason can be added after", async () => {
+  const rows = [ledgerRule("9.10.15.4.", "Glazed Openings in Exposing Building Face"), ledgerRule("9.10.14.5.", "Construction of Exposing Building Face")];
+  const calls: [string, string, string][] = [];
+  const h = await componentHarness(new URL("./RuleRows.tsx", import.meta.url), "RuleRows", {
+    "../store": { useCase: () => ({ decideRequirement: async (record, answer, reason = "") => { calls.push([record.id, answer, reason]); return null; } }) },
+    "./icons": { Icon24: "icon" },
+    "./requirements": await import("./requirements.ts"),
+    "./routes": { codeHref: (id: string) => `#/code/${id}` },
+  });
+  const render = async () => { await h.render({ rows }); return h.render({ rows }); };
+  let tree = await render();
+  const option = (t, n: number, label: string) => nodes(t, (node) => node.type === "button" && text(node) === label)[n];
+  assert.equal(nodes(tree, (node) => node.type === "li").length, 2, "one row per rule inside one list");
+  assert.equal(nodes(tree, (node) => node.type === "input" || node.type === "textarea").length, 0, "no reason box before an answer");
+  option(tree, 0, "Doesn’t apply").props.onClick();
+  option(tree, 1, "Applies").props.onClick();
+  tree = await render();
+  assert.deepEqual(calls, [["B:9.10.15.4.", "does-not-apply", ""], ["B:9.10.14.5.", "applies", ""]], "each tap saves at once, reason or not");
+  const why = nodes(tree, (node) => node.type === "input")[0];
+  assert.equal(why.props.placeholder, "Why? (optional)");
+  why.props.onChange({ target: { value: "The wall has no windows." } });
+  tree = await render();
+  nodes(tree, (node) => node.type === "input")[0].props.onBlur();
+  assert.deepEqual(calls.at(-1), ["B:9.10.15.4.", "does-not-apply", "The wall has no windows."]);
+  h.unmount();
 });
 
 test("a reading row can be corrected without restoring the old value on confirmation", async () => {

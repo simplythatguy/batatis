@@ -126,6 +126,7 @@ def test_other_offices_keep_their_place_and_pdf_path_without_reviewer_submission
     # Isolate routing from the independent completeness gate and PDF renderer.
     monkeypatch.setattr('engine.routes_review.check_completeness', lambda *_args, **_kw: [])
     monkeypatch.setattr('engine.api.export_case', lambda *_args, **_kw: SimpleNamespace(pdf=b'%PDF-1.4 synthetic route fixture'))
+    monkeypatch.setattr('engine.api.split_package', lambda result: (result.pdf, b'%PDF-1.4 supporting stub'))
     response = client.post(f'/cases/{case["id"]}/submit', json={'expected_version': case['version']})
     assert response.status_code == 409
     assert client.post(f'/cases/{case["id"]}/export', json={'draft': True}).status_code == 200
@@ -158,6 +159,7 @@ def test_a_case_pack_follows_the_case_access_policy(scene):
 
 def test_export_header_and_gap_carry_the_pack_notice(scene, monkeypatch):
     monkeypatch.setattr('engine.api.export_case', lambda case, **kw: SimpleNamespace(pdf=b'%PDF-1.4 stub'))
+    monkeypatch.setattr('engine.api.split_package', lambda result: (result.pdf, b'%PDF-1.4 supporting stub'))
     # The export is stubbed, so a stand-in code database is enough; the header comes from the pack.
     client = TestClient(create_app(store=scene.store, codes=SimpleNamespace()), base_url='http://localhost')
     message = registry().get('calgary').notices[0].message

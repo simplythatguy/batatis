@@ -76,6 +76,12 @@ export interface ItemEnvelope<T> {
   meta?: { notice: string };
 }
 
+export interface AnswerCheck {
+  ok: boolean;
+  reason: string;
+  source: "rule" | "ai" | "fallback";
+}
+
 export function unwrapItems<T>(body: T[] | ItemEnvelope<T>): T[] {
   return Array.isArray(body) ? body : body.items;
 }
@@ -226,6 +232,12 @@ export function createEngine(base: string) {
      */
     renameCase: (caseId: string, title: string, signal?: AbortSignal) =>
       call<Case>("PATCH", `/cases/${enc(caseId)}/title`, { title }, signal, CASE_WAIT_MS),
+    /**
+     * POST /cases/{id}/answers/check: does this typed answer answer its question? Read-only. A rejected
+     * answer comes back with one short reason; the item stays open and the form stays locked until it is rewritten.
+     */
+    checkAnswer: (caseId: string, body: { field: string; answer: string; question?: string }, signal?: AbortSignal) =>
+      call<AnswerCheck>("POST", `/cases/${enc(caseId)}/answers/check`, body, signal),
     addFact: (caseId: string, fact: FactInput, signal?: AbortSignal) =>
       call<Case>("POST", `/cases/${enc(caseId)}/facts`, fact, signal, CASE_WAIT_MS),
     provision: (id: string, division?: Division, signal?: AbortSignal) =>
@@ -260,7 +272,7 @@ export function createEngine(base: string) {
      * Official SCC PDF. 200 is bytes. 409 lists blocking reasons.
      * A missing code database is not turned into a 503 on this branch.
      */
-    exportPdf: (caseId: string, draft = false, signal?: AbortSignal) => exportPdf(base, caseId, draft, signal),
+    exportPdf: (caseId: string, draft = false, signal?: AbortSignal, part: ExportPart = "form") => exportPdf(base, caseId, draft, signal, part),
     /**
      * GET /cases/{id}/export/preview: the draft PDF's exact bytes and images of its first pages, as data URLs,
      * for the application screen. `pages` stops early only at the response budget; `page_count` counts all.
@@ -618,7 +630,10 @@ export function exportNotice(header: string | null): string {
   return text;
 }
 
-async function exportPdf(base: string, caseId: string, draft: boolean, signal?: AbortSignal) {
+/** The Council's form is one file; its supporting documentation (appendix, records, attached files) is another. */
+export type ExportPart = "form" | "supporting";
+
+async function exportPdf(base: string, caseId: string, draft: boolean, signal?: AbortSignal, part: ExportPart = "form") {
   const timed = withTimeout(signal, EXPORT_WAIT_MS);
   let res: Response;
   try {
@@ -627,7 +642,7 @@ async function exportPdf(base: string, caseId: string, draft: boolean, signal?: 
       method: "POST",
       signal: timed.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ draft }),
+      body: JSON.stringify({ draft, part }),
     });
   } catch (e) {
     if (timed.canceled()) throw e;
@@ -656,7 +671,8 @@ async function exportPdf(base: string, caseId: string, draft: boolean, signal?: 
   }
   const blob = await res.blob();
   const match = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
-  return { blob, filename: match?.[1] ?? `${caseId}-scc-variance.pdf`, notice: exportNotice(res.headers.get("X-Batatis-Jurisdiction-Notice")) };
+  const fallback = `Variance-Application-${caseId}${part === "supporting" ? "-Supporting-Documents" : ""}${draft ? "-DRAFT" : ""}.pdf`;
+  return { blob, filename: match?.[1] ?? fallback, notice: exportNotice(res.headers.get("X-Batatis-Jurisdiction-Notice")) };
 }
 
 async function readError(res: Response): Promise<string> {

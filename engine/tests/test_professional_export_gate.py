@@ -23,15 +23,15 @@ def package(monkeypatch):
     monkeypatch.setattr('engine.completeness.validate_text', lambda *args, **kwargs: {'errors': []})
     values = dict(
         owner_name='SYNTHETIC owner', request_date='2026-10-20',
-        mailing_address='SYNTHETIC address', municipal_address='SYNTHETIC site',
-        legal_description='SYNTHETIC lot', representative='SYNTHETIC applicant', scope='site',
-        alternative_description='SYNTHETIC departure', pathway='alternative', rationale='SYNTHETIC rationale',
+        mailing_address='SYNTHETIC 100 Example Street', municipal_address='SYNTHETIC 100 Example Street',
+        legal_description='SYNTHETIC lot 1 block 2 plan 3', representative='SYNTHETIC applicant', scope='site',
+        alternative_description='SYNTHETIC departure', pathway='alternative', rationale='SYNTHETIC rationale: the separation performs as well as the acceptable solution',
         risk_assessment=('SYNTHETIC risks: the departure could let smoke pass between the two suites '
                          'if the separation is breached.'),
         mitigating_measures='SYNTHETIC measures: inspect the separation between the two suites before closing.',
         testing_procedures='SYNTHETIC testing procedures: the named test author describes the test method.',
         assumptions_and_limits='SYNTHETIC limits', maintenance_operation='SYNTHETIC conditions',
-        qualifications='SYNTHETIC author qualifications', occupancy='mercantile',
+        qualifications='SYNTHETIC author qualifications: P.Eng. with APEGA', occupancy='mercantile',
         storeys=5, part4_design=True, professional_name='SYNTHETIC named person',
         professional_seal='SYNTHETIC authentication metadata',
     )

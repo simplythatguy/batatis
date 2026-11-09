@@ -275,7 +275,7 @@ function EvidenceAnswer({ itemId, provisionId, types }: { itemId: string; provis
 }
 
 export function ProfessionalAnswers({ onEvidence, missing }: { onEvidence: () => void; missing?: string[] }) {
-  const { c, dispatch, applicationIdentity } = useCase();
+  const { c, dispatch, applicationIdentity, engineId } = useCase();
   const questions = professionalQuestions(c, missing);
   const open = questions.filter((question) => !question.known && !question.deferred);
   const known = questions.filter((question) => question.known);
@@ -314,12 +314,22 @@ export function ProfessionalAnswers({ onEvidence, missing }: { onEvidence: () =>
         if (!Number.isSafeInteger(value) || value < 1) return setNote("Enter a whole number above zero.");
         save(value);
       }
+    } else if (engineId) {
+      // A registration or seal line must be one: the engine refuses filler and says why; the words stay.
+      const target = field === "registration_number" ? credential : field;
+      const typed = draft.trim();
+      void engine.checkAnswer(engineId, { field: `professional.${target}`, answer: typed, question: question.label })
+        .then((result) => (result.ok ? save(typed) : setNote(result.reason)), () => save(typed));
     } else save(draft.trim());
   };
   return <div className="stack">
     {question ? <section className="field-step" aria-labelledby="professional-question">
       <h3 id="professional-question">{field === "registration_number" && credential === "seal" ? "Seal confirmed by your professional" : question.label}</h3>
       {professionalAnswerer(field) === "designer" && <p className="field-note">Usually your designer knows.</p>}
+      {question.suggested !== undefined && <div className="btn-row">
+        <span className="field-note">From your answers: {spokenValue(field, question.suggested)}</span>
+        <button type="button" className="btn" onClick={() => save(question.suggested as string | number | boolean)}>Use this</button>
+      </div>}
       {isScopeField(field) && <details className="compact-help"><summary>Help</summary><p>{SCOPE_HELP[field]}</p></details>}
       {question.kind === "bool" ? <div className="btn-row">
         <button type="button" className="btn" aria-pressed={question.value === true} onClick={() => save(true)}>Yes</button>

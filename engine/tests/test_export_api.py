@@ -11,6 +11,7 @@ from engine.export.sample import sample_case
 from engine.models import Fact, Source
 from engine.store import CaseStore
 from engine.tests.case_builder_fixtures import store_with_synthetic_files
+from engine.tests.download_fixtures import download, pages
 
 pytestmark = pytest.mark.skipif(not form_path().exists(), reason='SCC form not present (git-excluded)')
 
@@ -53,12 +54,11 @@ def test_final_roundtrip_and_direct_api_bypass(ctx):
     assert draft.status_code == 200 and 'DRAFT' in draft.headers['content-disposition']
     store_with_synthetic_files(store, complete)
     assert not any(g['severity'] == 'blocking' for g in client.get(f'/cases/{complete.id}/gaps').json()['items'])
-    final = client.post(f'/cases/{complete.id}/export')
-    assert final.status_code == 200
-    pdf = PdfReader(io.BytesIO(final.content))
+    (_, form), (_, supporting) = download(client, f'/cases/{complete.id}/export')
+    pdf = PdfReader(io.BytesIO(form))
     assert set(pdf.get_fields()) == {'Signature1', 'Signature2', 'Signature3', 'Signature4',
                                      'Date1', 'Date2', 'SCO Date', 'SCO Date1', 'Check Box14'}
-    text = ' '.join(p.extract_text() for p in pdf.pages)
+    text = ' '.join(pages(form) + pages(supporting))
     assert 'SYNTHETIC applicant risk passage' in text and 'SYNTHETIC product-literature attachment' in text
     assert codes.citation('9.25.2.2.(1)', 'B') in text
     assert store.get(complete.id).model_dump() == complete.model_dump()

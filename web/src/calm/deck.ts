@@ -10,7 +10,7 @@ import { confirmedAnswer, localField } from "../intakeFields";
 import { codeQuestion, fileNotes, type ReadCopy, planInput, planQuestions, plannedFields, readGroups, scopeRedirect, legalFromFacts } from "../intakeView";
 import { DETAIL_FIELDS, DETAIL_IDS, PROCESS_FIELDS, answeredByDescription, factFor, questionAnsweredByFact, valueText } from "../model";
 import { articleOf, isProvision, keywordCandidate, keywordGroups } from "../provisions";
-import { requirementAnswer, requirementQueue, requirementTopic } from "./requirements";
+import { requirementQueue } from "./requirements";
 import { quoteKind } from "../rules";
 import type { ApplicantType, Candidate, Case, Gap } from "../types";
 import type { BenchmarkRecord, CaseChecklists, CaseRules, RequirementRecord } from "../api/types.gen";
@@ -38,10 +38,8 @@ export type DeckKind =
   | "code-run"
   /** "I could not narrow this down", or the labelled keyword fallback. */
   | "code-note"
-  /** The requirement-ledger counts and the way into the code library. */
+  /** Rules that may apply: one optional card with a fixed few ledger rules, each answered in one tap. */
   | "code-ledger"
-  /** One ledger rule: does it apply to this project? Departure is asked on its own card. */
-  | "requirement"
   /** The applicant's own words for the departure from the named benchmark sentence. */
   | "departure"
   /** The six variance statements on one screen: drafted wording to accept, reject or write. */
@@ -134,8 +132,8 @@ export interface DeckItem {
   suggestedValue?: string;
   /** Inner professional/evidence questions may supply their real counts here. */
   counts?: Partial<Record<Answerer, { open: number; done: number }>>;
-  /** A ledger rule card: the requirement row this answer decides (applicability only). */
-  requirement?: RequirementRecord;
+  /** The rules card: the ledger rows it shows (applicability only; a departure is asked on its own card). */
+  requirements?: RequirementRecord[];
 }
 type UnpositionedItem = Omit<DeckItem, "stage" | "answerer">;
 const positioned = (item: UnpositionedItem): DeckItem => ({ ...item, stage: stageOf(item), answerer: answererOf(item) });
@@ -709,8 +707,9 @@ export function buildDeck(c: Case, gaps: Gap[], opts: DeckOptions = {}): DeckIte
   }
   const id = c.identify;
   // `screen: "requirements"` returns a ledger, not a short ranking: `committed` and `choices` are
-  // empty and every candidate lives in `requirements`. Review is optional and arrives in batches.
-  const ledger = id ? requirementQueue(id) : null;
+  // empty and every candidate lives in `requirements`. Review is optional: one card, a fixed few rules.
+  const occupancy = factFor(c, "occupancy")?.value;
+  const ledger = id ? requirementQueue(id, { occupancy: typeof occupancy === "string" ? occupancy : null }) : null;
   if (id && (!id.narrowed || id.mode === "bm25_fallback") && !ledger?.found) {
     push("C", {
       key: "code-note",
@@ -877,40 +876,28 @@ export function buildDeck(c: Case, gaps: Gap[], opts: DeckOptions = {}): DeckIte
     if (asking?.id === a.id) push("C", departureItem(a));
   }
 
-  // 4b. The requirement ledger: its counts stay reachable, and the closest unanswered rules are asked
-  // about one at a time. Applicability is answered here; a departure is asked on its own card after.
-  if (ledger?.found) {
+  // 4b. Rules that may apply: one optional card with a fixed few ledger rules, chosen once and answered
+  // in place. A coded rule's article with its own card is not asked again here. An
+  // "applies" becomes that rule's departure card; leaving a row unanswered never means No.
+  const rulesCard = ledger?.found ? requirementQueue(id, {
+    occupancy: typeof occupancy === "string" ? occupancy : null,
+    // Only a coded rule that has its own card (a result, or the inputs it still asks) covers its article.
+    covered: new Set(rulesToShow.filter((r) => r.state !== "not_applicable").map((r) => articleOf(r.article))),
+  }) : null;
+  if (rulesCard?.shown.length) {
     push("C", {
       key: "code-ledger",
       kind: "code-ledger",
       section: "C",
       eyebrow: sectionEyebrow("C"),
       title: "Rules that may apply",
-      // The ledger is a word search over the whole code: its size is not a count of rules that apply, so it is not shown.
-      context: ledger.reviewable ? `The ${ledger.batch.length} closest to your project come next.` : "You answered them all.",
-      why: "Batatis finds rules by searching the code’s wording and the sections each one points to. A match means a rule mentions your project, not that your design differs from it. You decide whether each rule applies; the officer reviews that answer.",
+      context: "",
+      why: "Batatis finds rules by searching the code’s wording and the sections each one points to. A match means a rule mentions your project, not that your design differs from it. You decide whether each rule applies; the officer reviews that answer. If one applies, the next card asks how your design differs from it. The rest of the rules stay in the code library.",
       ref: "code-ledger",
       done: seen.has("code-ledger"),
       optional: true,
+      requirements: rulesCard.shown,
     });
-    // Answered rules keep their card (done) so the answer can be changed; the ledger order stays.
-    const shown = new Set([...ledger.answered, ...ledger.batch]);
-    for (const record of (id?.requirements ?? []).filter((r) => shown.has(r))) {
-      push("C", {
-        key: `req-${record.id}`,
-        kind: "requirement",
-        section: "C",
-        eyebrow: sectionEyebrow("C"),
-        title: "Does this rule apply to your project?",
-        context: requirementTopic(record),
-        why: "The rule was found because your description matches its wording or a section it points to. If it applies, the next card asks how your design differs from it. If it does not, say why. Batatis never decides this for you.",
-        ref: record.id,
-        done: requirementAnswer(record) !== null,
-        optional: true,
-        provision: record.provision_id ?? undefined,
-        requirement: record,
-      });
-    }
   }
 
   // 5. The six process fields are the alternative path only. They are not evidence.
@@ -1087,13 +1074,6 @@ function answerChoices(item: DeckItem): { value: string; label: string }[] {
     return item.provision
       ? [{ value: "yes", label: "Yes, it differs" }, { value: "no", label: "No, it follows" }]
       : [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
-  }
-  if (item.kind === "requirement") {
-    return [
-      { value: "applies", label: "Yes, it applies" },
-      { value: "does-not-apply", label: "No, it doesn’t apply" },
-      { value: "not-sure", label: "Not sure" },
-    ];
   }
   if (item.kind === "detail") {
     if (item.suggestedValue) return [{ value: "use-suggested", label: item.ref === "date" ? "Use today" : "Same as the site address" }, { value: "edit-suggested", label: "Use something else" }];

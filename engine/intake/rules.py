@@ -50,6 +50,8 @@ FIELDS: dict[str, tuple[str, str]] = {
     'top_floor_height_m': ('Top floor above grade (m)', 'number'),
     'limiting_distance_m': ('Distance to the property line (m)', 'number'),
     'faces_public_way': ('Faces a public way', 'bool'),
+    'soffit_projects': ('Roof soffit projects over the wall', 'bool'),
+    'soffit_to_property_line_m': ('Soffit edge to the property line (m)', 'number'),
     'span_m': ('Structural span (m)', 'number'),
     'part4_design': ('Designed under Part 4', 'bool'),
     'alternative_description': ('Proposed alternative', 'text'),
@@ -130,20 +132,25 @@ _NOT_BUILDING = _sub(r'\b(?:lot|parcel|site|yard|wall|walls|opening|openings|gla
 # A window or door schedule row (W5 1800 x 1700 mm 3.06 m²): the area is the opening's, not the building's.
 _SIZE_BEFORE = _sub(r'\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?\s*(?:mm|cm|m)?\b[^.;\n]{0,12}$')
 _BUILDING_AREA_CUE = _sub(r'\bbuilding\s+area\b')
+_FOOTPRINT_AFTER = _sub(r'^\s*(?:in|of)?\s*(?:building\s+|house\s+)?footprint\b')
+_FOOTPRINT_BEFORE = _sub(r'\bfootprint\s+(?:of|is|about|approximately|=|:)?\s*(?:about\s+|approximately\s+)?$')
 
 
 def _areas(sentence: str, at: int) -> list[Hit]:
     hits = []
     for match in _AREA.finditer(sentence):
         before, after = sentence[:match.start()], sentence[match.end():]
-        if _NOT_BUILDING.search(before[-40:]):
+        # "a narrow infill lot, about 150 m² in footprint": the word footprint names the building's area.
+        footprint = _FOOTPRINT_AFTER.search(after) or _FOOTPRINT_BEFORE.search(before[-40:])
+        if _NOT_BUILDING.search(before[-40:]) and not footprint:
             continue
         if _SIZE_BEFORE.search(before[-40:]):
             continue
-        per_floor = bool(_PER_FLOOR_AFTER.search(after) or _PER_FLOOR_BEFORE.search(before))
+        footprint = bool(_FOOTPRINT_AFTER.search(after) or _FOOTPRINT_BEFORE.search(before[-40:]))
+        per_floor = not footprint and bool(_PER_FLOOR_AFTER.search(after) or _PER_FLOOR_BEFORE.search(before))
         name = 'floor_area_m2' if per_floor else 'building_area_m2'
         written = number(match.group('n'))
-        confidence = 0.9 if per_floor or _BUILDING_AREA_CUE.search(sentence) else 0.7
+        confidence = 0.9 if per_floor or footprint or _BUILDING_AREA_CUE.search(sentence) else 0.7
         if re.search(_FT2, match.group('u'), re.I):
             converted = rounded(written * SQFT_TO_M2)
             raw = (name.replace('_m2', '_ft2'), written, f'{written} sq ft × {SQFT_TO_M2} = {converted} m²')
@@ -269,12 +276,69 @@ def _metres(match: re.Match, name: str, at: int, confidence: float = 0.9) -> Hit
     return Hit(name, written, at + match.start(), at + match.end(), confidence)
 
 
+_SOFFIT = r'(?:soffits?|eaves?|overhangs?|fascias?)'
+# What a distance to the property line is measured from: the last subject named before the number.
+# A wall (the exposing building face) gives the limiting distance; a soffit, eave or overhang, or its
+# edge, gives the soffit's own distance. "Its outer edge" is a soffit's only when the sentence names one.
+_SUBJECT = _sub(rf'\b(?P<soffit>{_SOFFIT})\b|\b(?P<edge>edges?|tips?)\b'
+                r'|\b(?P<wall>walls?|(?:exposing\s+)?building\s+faces?|house|home|building|foundation|garage)\b')
+
+
+def _subject(sentence: str, start: int) -> str | None:
+    last = None
+    for last in _SUBJECT.finditer(sentence[:start]):
+        pass
+    if last is None:
+        return None
+    if last.group('edge'):
+        return 'soffit' if re.search(rf'(?i)\b{_SOFFIT}\b', sentence) else 'unknown'
+    return 'soffit' if last.group('soffit') else 'wall'
+
+
 def _distances(sentence: str, at: int) -> list[Hit]:
     hits = [_metres(m, 'limiting_distance_m', at) for m in _LD.finditer(sentence)]
-    hits += [_metres(m, 'limiting_distance_m', at, 0.75) for m in _DISTANCE.finditer(sentence)]
+    for m in _DISTANCE.finditer(sentence):
+        subject = _subject(sentence, m.start())
+        if subject == 'unknown':
+            continue                                 # an edge of something unnamed: ask, never guess the wall
+        hits.append(_metres(m, 'soffit_to_property_line_m' if subject == 'soffit' else 'limiting_distance_m', at, 0.75))
     if re.search(r'(?i)\bfrom\s+\d[\d.]*\s*m\s+to\s+\d', sentence):
         return []                                    # a skewed wall: several distances, none is "the" one
     return [hit for hit in hits if hit is not None]
+
+
+_SOFFIT_PROJECTS = _sub(rf'\b{_SOFFIT}\b[^.;]{{0,40}}?\b(?:project(?:s|ed|ing)?|extend(?:s|ed|ing)?|overhang(?:s|ing)?'
+                        r'|sticks?\s+out|protrud(?:e|es|ing))\b')
+_SOFFIT_NONE = _sub(rf'\b(?:no|without)\s+(?:roof\s+)?{_SOFFIT}\b'
+                    rf"|\b{_SOFFIT}\b[^.;]{{0,40}}?\b(?:does|do|will)\s*(?:not|n't)\s+(?:project|extend|overhang)\b")
+
+
+def _soffit(sentence: str, at: int) -> list[Hit]:
+    """Whether a roof soffit projects: stated by a soffit, eave or overhang that projects or extends."""
+    if _CONDITIONAL.search(sentence):
+        return []
+    hits = [Hit('soffit_projects', False, at + m.start(), at + m.end(), 0.85) for m in _SOFFIT_NONE.finditer(sentence)]
+    if hits:
+        return hits
+    return [Hit('soffit_projects', True, at + m.start(), at + m.end(), 0.85) for m in _SOFFIT_PROJECTS.finditer(sentence)]
+
+
+_WAY = r'(?:public\s+way|street|road|avenue|highway|sidewalk)s?'
+_FACES_WAY = _sub(rf"\b(?P<neg>(?:does|do)\s*(?:not|n't)\s+|not\s+|never\s+)?(?:face|faces|facing|front|fronts)\s+"
+                  rf'(?:onto\s+|on\s+)?(?:a|an|the)?\s*{_WAY}\b'
+                  rf'|\bnot\s+(?:on\s+)?(?:a|an|the)\s+(?P<not>{_WAY})\b')
+# "that side", "this wall": the wall a distance in the same sentence was given for.
+_SAME_WALL = _sub(r'\b(?:that|this|the\s+same)\s+(?:side|wall|face)\b')
+
+
+def _public_way(sentence: str, at: int) -> list[Hit]:
+    """Whether the wall faces a street. Read only where the sentence is about that wall: it gives the
+    wall's distance to the property line or points back at it, so the front of the house never answers
+    for its side wall."""
+    if _CONDITIONAL.search(sentence) or not (_DISTANCE.search(sentence) or _LD.search(sentence) or _SAME_WALL.search(sentence)):
+        return []
+    return [Hit('faces_public_way', not (m.group('neg') or m.group('not')), at + m.start(), at + m.end(), 0.8)
+            for m in _FACES_WAY.finditer(sentence)]
 
 
 _TOP_FLOOR = _sub(rf'\b(?:floor|storey)\b[^.,;]{{0,30}}?\b(?P<n>\d+(?:\.\d+)?)\s*{_LEN_UNIT}\s+above\s+(?:grade|ground)')
@@ -521,8 +585,8 @@ def _citations(text: str) -> list[tuple[str, int, int]]:
 
 # ---------------------------------------------------------------- read
 
-_SENTENCE_RULES = (_storeys, _areas, _dwelling_units, _occupancy, _sprinklered, _distances, _heights, _spans, _part4,
-                   _roles, _scope, _inline_admin, _municipality)
+_SENTENCE_RULES = (_storeys, _areas, _dwelling_units, _occupancy, _sprinklered, _distances, _soffit, _public_way, _heights,
+                   _spans, _part4, _roles, _scope, _inline_admin, _municipality)
 _RESIDENTIAL = {'single_family', 'multi_family'}
 
 

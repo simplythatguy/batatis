@@ -6,7 +6,7 @@ from engine.tests.test_review import owned, scene
 def test_submit_pins_the_saved_version_and_preserves_private_access(scene):
     store, clients, _ = scene
     case = owned(scene, status='returned', complete=True)
-    current = store.add_fact(case.id, fact('legalDescription', 'SYNTHETIC latest revision C'))
+    current = store.add_fact(case.id, fact('legalDescription', 'SYNTHETIC lot 1 block 2 plan 3, revision C'))
     before = current.model_dump()
 
     other = clients['other'].post(f'/cases/{case.id}/submit', json={'expected_version': case.version})
@@ -20,7 +20,7 @@ def test_submit_pins_the_saved_version_and_preserves_private_access(scene):
     assert sent.status_code == 200, sent.text
     assert sent.json()['version'] == current.version + 1
     assert sent.json()['status'] == 'submitted'
-    assert any(entry['value'] == 'SYNTHETIC latest revision C' for entry in sent.json()['facts'])
+    assert any(entry['value'] == 'SYNTHETIC lot 1 block 2 plan 3, revision C' for entry in sent.json()['facts'])
     assert clients['owner'].post(f'/cases/{case.id}/submit',
                                  json={'expected_version': current.version}).status_code == 409
 
@@ -36,7 +36,7 @@ def test_submit_cas_retry_rechecks_the_pinned_version(scene, monkeypatch):
         if candidate.id == case.id and not raced:
             raced = True
             other = store.get(case.id)
-            other.facts.append(fact('legalDescription', 'SYNTHETIC concurrent edit'))
+            other.facts.append(fact('legalDescription', 'SYNTHETIC lot 4 block 2 plan 3, concurrent edit'))
             original_put(other, expected_version=other.version)
         return original_put(candidate, expected_version=expected_version)
 
@@ -48,4 +48,4 @@ def test_submit_cas_retry_rechecks_the_pinned_version(scene, monkeypatch):
     assert saved.status == 'returned'
     assert saved.messages == case.messages
     assert saved.status_history == case.status_history
-    assert saved.facts[-1].value == 'SYNTHETIC concurrent edit'
+    assert saved.facts[-1].value == 'SYNTHETIC lot 4 block 2 plan 3, concurrent edit'

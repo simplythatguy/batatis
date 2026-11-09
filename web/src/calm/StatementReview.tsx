@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import type { WordingDraft } from "../api/types.gen";
 import { statementDrafts } from "../applicantDrafts";
-import { PROCESS_FIELDS } from "../model";
+import { engine } from "../api/client";
+import { PROCESS_FACT, PROCESS_FIELDS } from "../model";
 import { useCase } from "../store";
 import type { ProcessFieldId } from "../types";
 import { DraftContent } from "./ApplicantDrafts";
@@ -29,6 +30,9 @@ export function StatementReview() {
   const [run, setRun] = useState<Run | null>(null);
   const [writing, setWriting] = useState<ProcessFieldId | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  // Why the engine refused a typed answer, by gap key or statement id; the words stay for a rewrite.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState<string | null>(null);
   // Gap answers already added, kept per application so leaving the card and coming back can't add one twice.
   const [added, setAdded] = useState<ReadonlySet<string>>(() => ADDED.get(engineId ?? "") ?? new Set());
   // Accept all awaits each decision; the latest store function holds the latest draft record.
@@ -57,14 +61,40 @@ export function StatementReview() {
     setRun(null);
   }
   const setText = (id: ProcessFieldId, value: string) => dispatch({ type: "setProcess", field: id, value });
-  /** A gap answer joins the statement it belongs to, after the wording already there. */
-  function append(id: ProcessFieldId, key: string) {
+  /**
+   * Whether typed words answer the question before they count, as on every other card ("I build 1000 homes
+   * a year" is not a qualification). An unreachable check never strands the applicant; the engine's own
+   * review still holds a non-answer open.
+   */
+  async function responsive(id: ProcessFieldId, key: string, answer: string, question: string): Promise<boolean> {
+    if (!engineId) return true;
+    setChecking(key);
+    setNotes((n) => ({ ...n, [key]: "" }));
+    try {
+      const result = await engine.checkAnswer(engineId, { field: PROCESS_FACT[id], answer, question });
+      if (!result.ok) setNotes((n) => ({ ...n, [key]: result.reason || "That doesn’t answer the question." }));
+      return result.ok;
+    } catch {
+      return true;
+    } finally {
+      setChecking((k) => (k === key ? null : k));
+    }
+  }
+  /** A gap answer joins the statement it belongs to, after the wording already there, once it answers the question. */
+  async function append(id: ProcessFieldId, key: string, question: string) {
     const answer = answers[key]?.trim();
-    if (!answer) return;
+    if (!answer || checking === key) return;
+    if (!(await responsive(id, key, answer, question))) return;
     const current = c.process[id].trimEnd();
     // After a reload the added list is gone; an answer an earlier Add made its own paragraph is not added again.
     if (!current.split(/\n\s*\n/).some((part) => part.trim() === answer)) setText(id, current ? `${current}\n\n${answer}` : answer);
     setAdded((s) => { const next = new Set(s).add(key); ADDED.set(engineId ?? "", next); return next; });
+  }
+
+  /** Done closes a statement only once its words answer it; a refusal keeps it open with the reason. */
+  async function toggleWriting(id: ProcessFieldId, editing: boolean, text: string) {
+    if (editing && text.trim() && !(await responsive(id, id, text.trim(), PROCESS_FIELDS.find((f) => f.id === id)?.label ?? id))) return;
+    setWriting((w) => (w === id ? null : id));
   }
 
   const primary = drafts.size === 0 && !generating && open > 0 ? { label: "Draft my case", icon: true, act: () => void generateApplicantDrafts(), off: locked || busy || !c.description.trim() }
@@ -77,18 +107,20 @@ export function StatementReview() {
     <ul className="cf-statement-list">{PROCESS_FIELDS.map((p) => {
       const draft = drafts.get(p.id);
       const text = c.process[p.id];
-      const written = Boolean(text.trim());
+      // Words the engine refused are kept for a rewrite, but they don't count as written.
+      const refused = Boolean(notes[p.id]);
+      const written = Boolean(text.trim()) && !refused;
       const asks = waiting(draft, text);
       const editing = writing === p.id && !held;
       const unchanged = written && draft?.status === "accepted" && draft.text === text;
-      const state = written ? "Written" : asks ? "Draft to review" : generating ? "Drafting" : draft?.status === "rejected" ? "Rejected" : "Not written";
-      const preview = written ? text : asks?.text ?? "";
+      const state = refused ? "Needs an answer" : written ? "Written" : asks ? "Draft to review" : generating ? "Drafting" : draft?.status === "rejected" ? "Rejected" : "Not written";
+      const preview = written || refused ? text : asks?.text ?? "";
       const gaps = draft?.questions ?? [];
       return <li key={p.id}>
         <details>
           <summary>
             <span className="cf-statement-mark" aria-hidden="true">
-              {written ? <CIcon name="check" size={14} /> : <span className={`cf-dot${asks ? " is-warning" : ""}${generating && !draft ? " cf-pulse" : ""}`} />}
+              {written ? <CIcon name="check" size={14} /> : <span className={`cf-dot${asks || refused ? " is-warning" : ""}${generating && !draft ? " cf-pulse" : ""}`} />}
             </span>
             <span className="cf-statement-label">{p.label}</span>
             <span className="cf-statement-preview">{preview}</span>
@@ -100,6 +132,7 @@ export function StatementReview() {
               : unchanged && draft ? <DraftContent draft={{ ...draft, questions: [] }} sources={drafting?.sources ?? []} caseId={engineId} c={c} />
                 : written && !editing ? <p className="cf-statement-text">{text}</p> : null}
             {editing && <textarea className="cf-uline is-area" rows={3} aria-label={p.label} value={text} onChange={(e) => setText(p.id, e.target.value)} placeholder="In your own words…" />}
+            {notes[p.id] && checking !== p.id && <p className="cf-note" role="alert"><span className="cf-dot is-warning" aria-hidden="true" />{notes[p.id]}</p>}
             {!asks && gaps.length > 0 && <ul className="cf-statement-gaps">{gaps.map((q, i) => {
               const key = `${draft!.id}:${i}`;
               return <li key={key}>
@@ -109,9 +142,10 @@ export function StatementReview() {
                     : <label>
                       <span className="cf-draft-kind">{q.text}</span>
                       <span className="cf-statement-answer">
-                        <input className="cf-uline" value={answers[key] ?? ""} disabled={locked || held} title={held ? HELD : undefined} onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!held) append(p.id, key); } }} placeholder="Your answer, in a sentence" />
-                        <button type="button" className="cf-btn is-sm" disabled={locked || held || !answers[key]?.trim()} onClick={() => append(p.id, key)}>Add</button>
+                        <input className="cf-uline" value={answers[key] ?? ""} disabled={locked || held} title={held ? HELD : undefined} onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!held) void append(p.id, key, q.text); } }} placeholder="Your answer, in a sentence" />
+                        <button type="button" className="cf-btn is-sm" disabled={locked || held || !answers[key]?.trim() || checking === key} onClick={() => append(p.id, key, q.text)}>Add</button>
                       </span>
+                      {notes[key] && checking !== key && <p className="cf-note" role="alert"><span className="cf-dot is-warning" aria-hidden="true" />{notes[key]}</p>}
                     </label>}
               </li>;
             })}</ul>}
@@ -119,7 +153,7 @@ export function StatementReview() {
               {asks ? <>
                 <button type="button" className="cf-btn is-sm" disabled={!canDecide} onClick={() => { setRun(null); void decide.current(asks.id, "accept"); }}><CIcon name="check" size={14} />Accept</button>
                 <button type="button" className="cf-btn is-ghost is-sm" disabled={!canDecide} onClick={() => { setRun(null); void decide.current(asks.id, "reject"); }}>Reject</button>
-              </> : <button type="button" className="cf-link-btn" disabled={locked || held} title={held ? HELD : undefined} aria-expanded={editing} onClick={() => setWriting((w) => w === p.id ? null : p.id)}>
+              </> : <button type="button" className="cf-link-btn" disabled={locked || held} title={held ? HELD : undefined} aria-expanded={editing} onClick={() => void toggleWriting(p.id, editing, text)}>
                 {editing ? "Done" : written ? "Edit" : "Write it"}
               </button>}
             </div>

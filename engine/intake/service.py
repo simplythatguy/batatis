@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from .. import answer_check
 from ..identify.answers import is_unknown_answer
 from ..identify.title import short_title, title_should_replace
 from ..models import Case, Fact, Source
@@ -365,6 +366,12 @@ def answer(case: Case, answers: list[dict]) -> list[Fact]:
         if item.get('field') not in (None, '', asked[qid]):
             raise AnswerRejected('an answer can only fill its own question field')
         unknown = is_unknown_answer(raw)
+        if not unknown:
+            # A typed answer must answer its question; "not sure" stays the way to leave it open.
+            question = next((q.text for q in issued_questions(case.facts, plan) if q.id == qid), '')
+            verdict = answer_check.settled(asked[qid], raw, question=question, case=case)
+            if not verdict.ok:
+                raise AnswerRejected(verdict.reason)
         checked.append((qid, asked[qid], raw, None if unknown else _value(asked[qid], raw)))
     created = []
     for qid, field, raw, value in checked:

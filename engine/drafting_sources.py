@@ -34,6 +34,19 @@ TITLES = {
 }
 
 
+
+_UNITS = (('_m2', ' m²'), ('_mm', ' mm'), ('_m', ' m'))
+
+
+def fact_text(field: str, value) -> str:
+    """A saved value as words the drafter can quote: units kept ("0.3 m", not "0.3"), yes/no for booleans."""
+    if isinstance(value, bool):
+        return 'yes' if value else 'no'
+    if isinstance(value, (int, float)):
+        unit = next((u for suffix, u in _UNITS if field.endswith(suffix)), '')
+        return f'{value:g}{unit}'
+    return str(value)
+
 def digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
@@ -311,7 +324,7 @@ def collect_sources(case: Case, inputs: Inputs, *, names=(), registry: CCMCRegis
                 continue
             text = fact.source.quote
         elif fact.source.type in {'user_text', 'user_click', 'officer', 'professional'}:
-            text = str(fact.value)
+            text = fact_text(fact.field, fact.value)
         else:
             continue  # A fact labelled "code" cannot replace a canonical code lookup.
         add('fact', fact.id, f'Confirmed fact: {fact.field}', text,
@@ -327,8 +340,6 @@ def collect_sources(case: Case, inputs: Inputs, *, names=(), registry: CCMCRegis
                     bundle.notices.append(f'Review fact {index + 1}: original source changed/unavailable; excluded.')
     bundle.registry_queries = [q for q in product_queries(bundle.sources)
                                if scrub(q.query, known) == q.query]
-    if not bundle.registry_queries:
-        bundle.notices.append('No bounded product/manufacturer query was found; supply a product or manufacturer name for CCMC discovery.')
     for candidate in bundle.registry_queries:
         query = candidate.query
         try:

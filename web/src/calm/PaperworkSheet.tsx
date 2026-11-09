@@ -3,6 +3,7 @@ import { AUTHORITIES, officeChoiceAction, officeCovered, officeSuggestion } from
 import { localField } from "../intakeFields";
 import { legalFromFacts, sourceLine } from "../intakeView";
 import { DETAIL_FIELDS, factFor, valueText } from "../model";
+import { engine } from "../api/client";
 import { useCase } from "../store";
 import { AuthorityPicker } from "./AuthorityPicker";
 import { DatePicker } from "./DatePicker";
@@ -32,7 +33,10 @@ function officeLine(value: string) {
 
 /** Each row goes to the case as it changes, so the header's save state is the server's, never ahead of it. */
 export function PaperworkSheet({ item, focusRow, onDone }: { item: DeckItem; focusRow: string | null; onDone: () => void; extras?: ReturnType<typeof useDeckExtras>["extras"] }) {
-  const { c, dispatch } = useCase();
+  const { c, dispatch, engineId } = useCase();
+  /** Rows whose typed text the engine refused, with its reason. The text stays in the row. */
+  const [rowNotes, setRowNotes] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState(false);
   // Only typed text keeps a local copy while its field has focus, so trimming never eats the space being typed.
   const [drafts, setDrafts] = useState<Record<string, RowDraft>>({});
   const root = useRef<HTMLFormElement>(null);
@@ -119,6 +123,7 @@ export function PaperworkSheet({ item, focusRow, onDone }: { item: DeckItem; foc
           : field === "date" ? <DatePicker id={row.key} label={label} value={value} onChange={choose} />
             : <input id={row.key} type="text" className="cf-pw-input" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => type(row, e.target.value)} onBlur={() => settle(row)} />}
         {row.kind === "authority" && !deferred && officeLine(value)}
+        {rowNotes[row.key] && <p className="cf-note" role="alert"><Dot tone="warning" />{rowNotes[row.key]}</p>}
         {!value && !deferred && suggestions.length > 0 && <div className="cf-pw-suggest">{suggestions.map((s) => <button key={s.label} type="button" className="cf-link-btn" onClick={() => choose(s.value, true)}>{s.label}</button>)}</div>}
       </div>
       <span className="cf-pw-end">
@@ -128,7 +133,21 @@ export function PaperworkSheet({ item, focusRow, onDone }: { item: DeckItem; foc
     </div>;
   }
 
-  return <form ref={root} className="cf-paperwork" aria-label="Last details for the form" onSubmit={(e) => { e.preventDefault(); onDone(); }}>
+  /** Done checks every typed row once; a refused row keeps its words and its reason, and the sheet stays. */
+  async function finish() {
+    const typed = rows.filter((row) => row.kind !== "authority" && !(row.choices?.length || DETAIL_FIELDS.find((d) => d.id === fieldOf(row))?.options) && fieldOf(row) !== "date")
+      .map((row) => ({ row, text: savedValue(fieldOf(row)) })).filter(({ text }) => text.trim());
+    if (!engineId || !typed.length) return onDone();
+    setChecking(true);
+    const results = await Promise.all(typed.map(({ row, text }) => engine.checkAnswer(engineId, { field: fieldOf(row), answer: text, question: SHORT_LABEL[fieldOf(row)] ?? row.title })
+      .then((r) => [row.key, r.ok ? "" : r.reason] as const, () => [row.key, ""] as const)));
+    setChecking(false);
+    const notes = Object.fromEntries(results.filter(([, reason]) => reason));
+    setRowNotes(notes);
+    if (!Object.keys(notes).length) onDone();
+  }
+
+  return <form ref={root} className="cf-paperwork" aria-label="Last details for the form" onSubmit={(e) => { e.preventDefault(); if (!checking) void finish(); }}>
     {grouped.map((g) => <section key={g.name} className="cf-pw-group" aria-label={g.name}>
       <h3 className="cf-pw-group-h">{g.name}</h3>
       {g.rows.map(renderRow)}

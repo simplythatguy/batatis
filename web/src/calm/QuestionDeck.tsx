@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DETAIL_FIELDS, NOT_RIGHT, PROCESS_FIELDS, factFor, isTyped, valueText } from "../model";
+import { DETAIL_FIELDS, NOT_RIGHT, PROCESS_FACT, PROCESS_FIELDS, factFor, isTyped, valueText } from "../model";
+import type { ProcessFieldId } from "../types";
 import { withinProvision } from "../provisions";
 import { exitCountWarning } from "../rules";
 import { useCandidateAnswer } from "../screens/CodeCheck";
@@ -48,8 +49,7 @@ import { measurementText, metricUnit, parseMeasurement } from "./units";
 import { todayIn, toIso } from "./calendarDate";
 import { clearJourneyAnswerAction, journeyAnswerAction, journeyProgress, itemOpen, productScope, routeChoice, STAGES, type Answerer } from "./journey";
 import "./journey.css";
-import { codeHref } from "./routes";
-import { requirementAnswer, type RequirementAnswer } from "./requirements";
+import { RuleRows } from "./RuleRows";
 
 type Shown = DeckItem & { gone?: boolean };
 
@@ -384,35 +384,12 @@ function CardBody({ item, picked, onPick, draft, setDraft, openDrawer, planNote,
   }
   if (item.kind === "code-ledger") {
     return (
-      <div className="cf-row-actions">
-        <a className="cf-btn" href="#/code">Open the code library</a>
-        <button type="button" className="cf-btn is-ghost" onClick={() => openDrawer({ mode: "search" })}><CIcon name="search" size={14} />Find a rule</button>
-      </div>
-    );
-  }
-  if (item.kind === "requirement" && item.requirement) {
-    // The stored answer shows until the applicant picks another one.
-    const chosen = (picked as RequirementAnswer | undefined) ?? requirementAnswer(item.requirement);
-    const needsReason = chosen === "does-not-apply" || chosen === "not-sure";
-    return (
       <>
-        <a className="cf-cite" href={codeHref(item.provision)}>
-          {item.provision && <RelevanceRing id={item.provision} focusable={false} />}
-          <b>{item.provision}</b> Show the code
-        </a>
-        <Choices choices={choices} current={chosen ?? undefined} onPick={onPick} />
-        {needsReason && (
-          <textarea
-            className="cf-uline is-area"
-            rows={2}
-            aria-label={chosen === "does-not-apply" ? "Why it doesn’t apply" : "What you’re unsure about"}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={chosen === "does-not-apply" ? "In a sentence, why this rule doesn’t apply." : "What would decide it? A sentence is enough."}
-          />
-        )}
-        {busy && <p className="cf-note" role="status"><span className="cf-dot is-pending" aria-hidden="true" />Saving your answer…</p>}
-        {!busy && note && <p className="cf-note" role="alert"><span className="cf-dot is-warning" aria-hidden="true" />{note}</p>}
+        <RuleRows rows={item.requirements ?? []} />
+        <div className="cf-row-actions">
+          <a className="cf-btn is-ghost" href="#/code">Open the code library</a>
+          <button type="button" className="cf-btn is-ghost" onClick={() => openDrawer({ mode: "search" })}><CIcon name="search" size={14} />Find a rule</button>
+        </div>
       </>
     );
   }
@@ -596,7 +573,7 @@ function NoQuestionsYet() {
 
 /** Coordinate the visit queue, rule and checklist answers, and navigation through the case’s cards. */
 export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst: boolean }) {
-  const { c, engineId, gaps, dispatch, requestCheck, sectionCLookup, reading, answerPlan, answerChecklist, reloadChecklists, applicationStatus, decideRequirement, drafting } = useCase();
+  const { c, engineId, gaps, dispatch, requestCheck, sectionCLookup, reading, answerPlan, answerChecklist, reloadChecklists, applicationStatus, drafting } = useCase();
   const session = useSession();
   const { app, locked, readOnly } = useCurrentApplication();
   const { onAnswer, onDeparture, decisionNoteFor } = useCandidateAnswer();
@@ -675,6 +652,11 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
   const noteFor = (key: string, text: string) => setCardNotes((n) => ({ ...n, [key]: text }));
   /** A typed planner answer was sent: move on once it is saved. */
   const [advanceAfter, setAdvanceAfter] = useState<{ key: string; generation: number } | null>(null);
+  /** Typed answers the engine refused, with its one-line reason; the words stay as the draft. */
+  const [answerNotes, setAnswerNotes] = useState<Record<string, string>>({});
+  /** Card and exact text the engine accepted this visit, so Continue does not ask twice. */
+  const acceptedAnswers = useRef(new Set<string>());
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
   const candidateNote = item?.kind === "candidate" ? decisionNoteFor(item.ref) : "";
   useEffect(() => {
     if (candidateNote && advanceAfter) setAdvanceAfter(null);
@@ -744,7 +726,7 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
 
   // A code card the lookup replaced (article split into sentences) has nothing left to answer.
   useEffect(() => {
-    if (item?.gone && (item.kind === "drafts" || item.kind === "process" || item.kind === "candidate" || item.kind === "storeys" || item.kind === "rule" || item.kind === "rule-input" || item.kind === "condition" || item.kind === "package" || item.kind === "package-end" || item.kind === "requirement")) moveFrom(index, false);
+    if (item?.gone && (item.kind === "drafts" || item.kind === "process" || item.kind === "candidate" || item.kind === "storeys" || item.kind === "rule" || item.kind === "rule-input" || item.kind === "condition" || item.kind === "package" || item.kind === "package-end")) moveFrom(index, false);
     // The code check finished while its card was open: the code questions take its place.
     if (item?.gone && item.kind === "code-run") {
       const code = queue.findIndex((k) => { const it = itemFor(k); return Boolean(it && !it.done && it.section === "C"); });
@@ -852,10 +834,47 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
     if (it.kind === "rule-input" && it.input && (it.input.spec.type === "number" || it.input.spec.type === "int")) return it.done || Boolean(draft.trim());
     if (it.kind === "condition") return busyKey !== it.key && ((picked[it.key] ?? currentState(it)) === "does_not_apply" ? Boolean(draft.trim()) : it.done);
     // "It applies" goes on its own; "No" and "Not sure" need the applicant's reason first.
-    if (it.kind === "requirement") return busyKey !== it.key && (picked[it.key] === "applies" || (Boolean(picked[it.key]) && Boolean(draft.trim())) || (it.done && !picked[it.key]));
     if (it.kind === "route" && choicesFor(it).length === 0) return true;
     return it.done;
   }
+
+  /** The words a free-text card would save, the fact they fill, and the question they answer. */
+  function typedAnswer(it: Shown): { field: string; text: string; question: string } | null {
+    if (it.kind === "process") return { field: PROCESS_FACT[it.ref as ProcessFieldId], text: c.process[it.ref as ProcessFieldId] ?? "", question: it.title };
+    if (it.kind === "question") return { field: `question.${it.ref}`, text: draft, question: it.title };
+    if (it.kind === "route-detail") return { field: "journey.departure", text: draft, question: it.title };
+    if (it.kind === "detail" && !DETAIL_FIELDS.find((d) => d.id === it.ref)?.options) return { field: it.ref, text: valueText(factFor(c, it.ref)), question: it.title };
+    return null;
+  }
+
+  /**
+   * Ask the engine whether typed words answer the card's question before they count. A refusal keeps
+   * the words and shows its reason; the card stays open. Returns true when the card may continue now.
+   */
+  function answerChecked(it: Shown): boolean {
+    const typedNow = typedAnswer(it);
+    if (!typedNow || !typedNow.text.trim() || !engineId) return true;
+    const signature = JSON.stringify([it.key, typedNow.field, typedNow.text.trim()]);
+    if (acceptedAnswers.current.has(signature)) return true;
+    const key = it.key;
+    setBusyKey(key);
+    setAnswerNotes((n) => ({ ...n, [key]: "" }));
+    void engine.checkAnswer(engineId, { field: typedNow.field, answer: typedNow.text, question: typedNow.question })
+      .then((result) => {
+        if (result.ok) {
+          acceptedAnswers.current.add(signature);
+          setCheckedKey(key);
+        } else setAnswerNotes((n) => ({ ...n, [key]: result.reason || "That doesn’t answer the question." }));
+      })
+      // An unreachable check never strands the applicant; the engine's own review still holds a non-answer open.
+      .catch(() => { acceptedAnswers.current.add(signature); setCheckedKey(key); })
+      .finally(() => setBusyKey((k) => (k === key ? null : k)));
+    return false;
+  }
+  useEffect(() => {
+    if (checkedKey && checkedKey === item?.key && busyKey !== checkedKey) { setCheckedKey(null); next(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkedKey, busyKey]);
 
   /** Save a typed answer before advancing, or open Review when the visit has no current card. */
   function next() {
@@ -865,6 +884,7 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
       return;
     }
     if (!canContinue(item)) return;
+    if (!answerChecked(item)) return;
     if (item.kind === "understood") {
       dispatch({ type: "confirmFacts", ids: item.ids ?? [] });
       // A site read from labelled text is already confirmed, so confirmFacts never sees it. Acknowledging
@@ -954,10 +974,6 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
         sendCondition(item, "does_not_apply", draft.trim(), true);
         return;
       }
-    }
-    if (item.kind === "requirement" && (picked[item.key] === "does-not-apply" || picked[item.key] === "not-sure")) {
-      sendRequirement(item, picked[item.key] as RequirementAnswer, draft.trim(), true);
-      return;
     }
     if (item.kind === "question" && draft.trim()) { dispatch({ type: "answerQuestion", id: item.ref, answer: draft.trim() }); confirmDraft(draft); }
     if (item.kind === "storeys" && Number(draft) > 0) { dispatch({ type: "setStoreyCount", value: draft }); confirmDraft(draft); }
@@ -1062,37 +1078,6 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
     })();
   }
 
-  /**
-   * One requirement-ledger answer: applicability only. "It applies" sends the acknowledgement itself;
-   * the other two need the applicant's reason, so OK sends those. A departure is asked afterwards on
-   * its own code card, never here.
-   */
-  function sendRequirement(it: Shown, answer: RequirementAnswer, reason: string, advance: boolean) {
-    const record = it.requirement;
-    if (!record) return;
-    const key = it.key;
-    noteFor(key, "");
-    setBusyKey(key);
-    // The case this answer belongs to: a switch to another application stops the UI update.
-    const startCase = getExtras().caseId;
-    const sameCase = () => getExtras().caseId === startCase;
-    if (advance) advanceNow(key);
-    void decideRequirement(record, answer, reason).then((error) => {
-      if (!sameCase()) return;
-      setBusyKey((k) => (k === key ? null : k));
-      if (error) {
-        // Nothing was saved: the choice goes back to unanswered so it can be sent again.
-        setPicked((p) => { const { [key]: _drop, ...rest } = p; return rest; });
-        noteFor(key, error);
-        setConflicted(error === CONFLICT_TEXT ? key : null);
-        if (advance) bringBack(key);
-        return;
-      }
-      setConflicted(null);
-      confirmDraft(reason);
-    });
-  }
-
   /** "Add this rule to my application": the departure becomes a Code check card, answered Yes. */
   async function addRule(it: Shown) {
     const r = it.rule;
@@ -1165,12 +1150,6 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
       setPicked((p) => ({ ...p, [item.key]: value }));
       if (value === "does_not_apply") return; // the reason comes first; OK sends it
       sendCondition(item, value as "confirmed" | "not_yet", "", true);
-      return;
-    }
-    if (item.kind === "requirement") {
-      setPicked((p) => ({ ...p, [item.key]: value }));
-      // "It applies" is its own acknowledgement; the other two need a reason before OK sends them.
-      if (value === "applies") sendRequirement(item, "applies", "", true);
       return;
     }
     setPicked((p) => ({ ...p, [item.key]: value }));
@@ -1308,10 +1287,11 @@ export function CaseDeck({ focus, codeFirst }: { focus: string | null; codeFirst
             {item.deferred && item.kind !== "plan" && item.kind !== "product-scope" && item.kind !== "rule-input" && <p className="cf-note" role="status">{item.deferred === "later" ? "Saved for later" : item.deferred === "designer" ? "For your designer" : "Not sure"} · open on Review</p>}
             {draftConflict && <p className="cf-note" role="status">The saved answer changed. Your unfinished text is kept here; review it before confirming.</p>}
             {item.kind === "candidate" && decisionNoteFor(item.ref) && <p className="cf-note">{decisionNoteFor(item.ref)}</p>}
+            {answerNotes[item.key] && busyKey !== item.key && <p className="cf-note" role="alert"><span className="cf-dot is-warning" aria-hidden="true" />{answerNotes[item.key]}</p>}
             {item.section === "C" && (extras.failed.rules || extras.failed.case) && (
               <p className="cf-note" role="status"><span className="cf-dot is-warning" aria-hidden="true" />Rule checks didn’t load, so some rule questions may be missing. <button type="button" className="cf-link-btn" onClick={retryExtras}>Try again</button></p>
             )}
-            <OkRow label={item.kind === "understood" ? "Looks right" : item.kind === "departure" && picked[item.key] !== DEPARTURE_EDIT ? (writesDeparture(item) ? "Write it" : "Confirm") : "Continue"} primary={item.kind !== "paperwork" && (choicesFor(item).length === 0 || (item.done && !item.deferred) || item.kind === "authority" || (item.kind === "detail" && (picked[item.key] === "dismiss" || picked[item.key] === "edit-suggested")) || (item.kind === "condition" && (picked[item.key] ?? currentState(item)) === "does_not_apply") || (item.kind === "requirement" && (picked[item.key] === "does-not-apply" || picked[item.key] === "not-sure")))} quiet={item.kind === "drafts" && !item.done} disabled={!canContinue(item)} onOk={next} typed={typed}>
+            <OkRow label={item.kind === "understood" ? "Looks right" : item.kind === "departure" && picked[item.key] !== DEPARTURE_EDIT ? (writesDeparture(item) ? "Write it" : "Confirm") : "Continue"} primary={item.kind !== "paperwork" && (choicesFor(item).length === 0 || (item.done && !item.deferred) || item.kind === "authority" || (item.kind === "detail" && (picked[item.key] === "dismiss" || picked[item.key] === "edit-suggested")) || (item.kind === "condition" && (picked[item.key] ?? currentState(item)) === "does_not_apply"))} quiet={item.kind === "drafts" && !item.done} disabled={!canContinue(item)} onOk={next} typed={typed}>
               <span className="cf-ok-more">
                 {deferralFor(item) && choicesFor(item).length === 0 && item.kind !== "authority" && <button type="button" className="cf-link-btn" disabled={locked || reading.busy === item.ref || busyKey === item.key} onClick={() => { const choice = deferralFor(item); if (choice) deferCurrent(choice.value); }}>{deferralFor(item)?.label}</button>}
                 <HelpButton item={item} n={n} open={why} onToggle={() => setWhy((v) => !v)} />

@@ -1,0 +1,393 @@
+{
+  "about": "The applicant description from the 2026-11-09 walk of the live app, verbatim; what the rules read from it and the questions the planner then asks (AI off); and the first 60 rows of the requirement ledger that walk's identification returned, in the engine's rank order.",
+  "description": "We are building a two-storey detached house on a narrow infill lot in Edmonton, about 150 square metres in footprint. It is not sprinklered. The north side wall is 0.30 m from the neighbouring property line, and that side does not face a street. The roof soffit on that side projects 0.10 m past the wall, so its outer edge is 0.20 m from the property line. We want to keep the overhang to shelter the side door. We have no engineering assessment or test report yet.",
+  "read": [
+    {
+      "field": "storeys",
+      "value": 2,
+      "quote": "two-storey"
+    },
+    {
+      "field": "occupancy",
+      "value": "single_family",
+      "quote": "detached house"
+    },
+    {
+      "field": "municipality",
+      "value": "Edmonton",
+      "quote": "Edmonton"
+    },
+    {
+      "field": "building_area_m2",
+      "value": 150,
+      "quote": "150 square metres"
+    },
+    {
+      "field": "sprinklered",
+      "value": "no",
+      "quote": "not sprinklered"
+    },
+    {
+      "field": "limiting_distance_m",
+      "value": 0.3,
+      "quote": "0.30 m from the neighbouring property line"
+    },
+    {
+      "field": "faces_public_way",
+      "value": false,
+      "quote": "does not face a street"
+    },
+    {
+      "field": "soffit_projects",
+      "value": true,
+      "quote": "soffit on that side projects"
+    },
+    {
+      "field": "soffit_to_property_line_m",
+      "value": 0.2,
+      "quote": "0.20 m from the property line"
+    },
+    {
+      "field": "alternative_description",
+      "value": "We want to keep the overhang to shelter the side door.",
+      "quote": "We want to keep the overhang to shelter the side door."
+    }
+  ],
+  "plan": {
+    "variance_needed": "unknown",
+    "questions": [
+      {
+        "field": "assembly.description",
+        "text": "What is the wall, floor or roof assembly made of, layer by layer?",
+        "priority": "critical",
+        "kind": "missing"
+      },
+      {
+        "field": "owner_name",
+        "text": "What is the owner's name?",
+        "priority": "administrative",
+        "kind": "missing"
+      },
+      {
+        "field": "municipal_address",
+        "text": "What is the municipal address of the site?",
+        "priority": "administrative",
+        "kind": "missing"
+      },
+      {
+        "field": "legal_description",
+        "text": "What is the legal description (lot, block and plan, or ATS)?",
+        "priority": "administrative",
+        "kind": "missing"
+      },
+      {
+        "field": "mailing_address",
+        "text": "What mailing address should the officer use?",
+        "priority": "administrative",
+        "kind": "missing"
+      }
+    ]
+  },
+  "ledger": [
+    {
+      "provision_id": "9.10.15.5.",
+      "division": "B",
+      "title": "Construction of Exposing Building Face of Houses"
+    },
+    {
+      "provision_id": "9.10.15.4.",
+      "division": "B",
+      "title": "Glazed Openings in Exposing Building Face"
+    },
+    {
+      "provision_id": "9.10.15.3.",
+      "division": "B",
+      "title": "Limiting Distance and Fire Department Response"
+    },
+    {
+      "provision_id": "9.10.15.1.",
+      "division": "B",
+      "title": "Application"
+    },
+    {
+      "provision_id": "1.4.1.2.",
+      "division": "A",
+      "title": "Defined Terms"
+    },
+    {
+      "provision_id": "9.10.14.5.",
+      "division": "B",
+      "title": "Construction of Exposing Building Face and Walls above Exposing Building Face"
+    },
+    {
+      "provision_id": "9.10.14.4.",
+      "division": "B",
+      "title": "Openings in Exposing Building Face"
+    },
+    {
+      "provision_id": "3.2.3.6.",
+      "division": "B",
+      "title": "Combustible Projections"
+    },
+    {
+      "provision_id": "3.2.5.7.",
+      "division": "B",
+      "title": "Water Supply"
+    },
+    {
+      "provision_id": "9.10.12.4.",
+      "division": "B",
+      "title": "Protection of Soffits"
+    },
+    {
+      "provision_id": "3.2.5.12.",
+      "division": "B",
+      "title": "Automatic Sprinkler Systems"
+    },
+    {
+      "provision_id": "3.2.3.1.",
+      "division": "B",
+      "title": "Limiting Distance and Area of Unprotected Openings"
+    },
+    {
+      "provision_id": "3.2.3.16.",
+      "division": "B",
+      "title": "Protection of Soffits"
+    },
+    {
+      "provision_id": "9.10.2.2.",
+      "division": "B",
+      "title": "Home-Type Care Occupancies"
+    },
+    {
+      "provision_id": "3.1.6.9.",
+      "division": "B",
+      "title": "Exterior Cladding"
+    },
+    {
+      "provision_id": "2.3.1.1.",
+      "division": "C",
+      "title": "Documentation"
+    },
+    {
+      "provision_id": "9.32.3.13.",
+      "division": "B",
+      "title": "Outdoor Intake and Exhaust Openings"
+    },
+    {
+      "provision_id": "3.2.3.7.",
+      "division": "B",
+      "title": "Construction of Exposing Building Face"
+    },
+    {
+      "provision_id": "9.10.15.2.",
+      "division": "B",
+      "title": "Area and Location of Exposing Building Face"
+    },
+    {
+      "provision_id": "3.4.6.16.",
+      "division": "B",
+      "title": "Door Release Hardware"
+    },
+    {
+      "provision_id": "7.2.7.3.",
+      "division": "B",
+      "title": "Flume and Receiving Pool Design and Construction"
+    },
+    {
+      "provision_id": "3.1.5.5.",
+      "division": "B",
+      "title": "Combustible Cladding on Exterior Walls"
+    },
+    {
+      "provision_id": "9.27.3.8.",
+      "division": "B",
+      "title": "Flashing Installation"
+    },
+    {
+      "provision_id": "3.1.4.7.",
+      "division": "B",
+      "title": "Heavy Timber Construction"
+    },
+    {
+      "provision_id": "1.1.1.1.",
+      "division": "A",
+      "title": "Application of this Code"
+    },
+    {
+      "provision_id": "9.23.13.5.",
+      "division": "B",
+      "title": "Braced Wall Panels in Braced Wall Bands"
+    },
+    {
+      "provision_id": "3.3.1.7.",
+      "division": "B",
+      "title": "Protection on Floor Areas with a Barrier-Free Path of Travel"
+    },
+    {
+      "provision_id": "2.2.12.1.",
+      "division": "C",
+      "title": "Prohibited Actions"
+    },
+    {
+      "provision_id": "9.8.6.3.",
+      "division": "B",
+      "title": "Dimensions of Landings"
+    },
+    {
+      "provision_id": "9.10.11.2.",
+      "division": "B",
+      "title": "Firewalls Not Required"
+    },
+    {
+      "provision_id": "4.1.5.8.",
+      "division": "B",
+      "title": "Variation with Tributary Area"
+    },
+    {
+      "provision_id": "2.4.1.1.",
+      "division": "C",
+      "title": "General"
+    },
+    {
+      "provision_id": "3.2.3.10.",
+      "division": "B",
+      "title": "Unlimited Unprotected Openings"
+    },
+    {
+      "provision_id": "3.2.4.7.",
+      "division": "B",
+      "title": "Signals to Fire Department"
+    },
+    {
+      "provision_id": "9.36.5.14.",
+      "division": "B",
+      "title": "Modeling Building Envelope of Reference House"
+    },
+    {
+      "provision_id": "3.2.2.15.",
+      "division": "B",
+      "title": "Storeys below Ground"
+    },
+    {
+      "provision_id": "3.2.4.18.",
+      "division": "B",
+      "title": "Audibility of Alarm Systems"
+    },
+    {
+      "provision_id": "3.8.3.6.",
+      "division": "B",
+      "title": "Doorways and Doors"
+    },
+    {
+      "provision_id": "9.10.14.2.",
+      "division": "B",
+      "title": "Area and Location of Exposing Building Face"
+    },
+    {
+      "provision_id": "3.8.3.12.",
+      "division": "B",
+      "title": "Accessible Water-Closet Stalls"
+    },
+    {
+      "provision_id": "3.2.3.14.",
+      "division": "B",
+      "title": "Wall Exposed to Another Wall"
+    },
+    {
+      "provision_id": "3.2.4.22.",
+      "division": "B",
+      "title": "Voice Communication Systems for High Buildings"
+    },
+    {
+      "provision_id": "3.2.4.4.",
+      "division": "B",
+      "title": "Description of Fire Alarm Systems"
+    },
+    {
+      "provision_id": "3.8.3.5.",
+      "division": "B",
+      "title": "Ramps"
+    },
+    {
+      "provision_id": "3.1.1.2.",
+      "division": "A",
+      "title": "Application of Functional Statements"
+    },
+    {
+      "provision_id": "9.29.5.8.",
+      "division": "B",
+      "title": "Spacing of Nails"
+    },
+    {
+      "provision_id": "3.1.8.14.",
+      "division": "B",
+      "title": "Hold-Open Devices"
+    },
+    {
+      "provision_id": "4.1.8.1.",
+      "division": "B",
+      "title": "Analysis"
+    },
+    {
+      "provision_id": "4.1.7.5.",
+      "division": "B",
+      "title": "External Pressure Coefficients"
+    },
+    {
+      "provision_id": "3.2.4.8.",
+      "division": "B",
+      "title": "Annunciator and Zone Indication"
+    },
+    {
+      "provision_id": "9.8.8.1.",
+      "division": "B",
+      "title": "Required Guards"
+    },
+    {
+      "provision_id": "3.2.1.2.",
+      "division": "B",
+      "title": "Storage Garage Considered as a Separate Building"
+    },
+    {
+      "provision_id": "4.1.8.11.",
+      "division": "B",
+      "title": "Equivalent Static Force Procedure for Structures Satisfying the Conditions of Article 4.1.8.7."
+    },
+    {
+      "provision_id": "9.26.5.1.",
+      "division": "B",
+      "title": "Required Eave Protection"
+    },
+    {
+      "provision_id": "9.32.3.5.",
+      "division": "B",
+      "title": "Ventilation Systems Not Used in Conjunction with Forced Air Heating Systems"
+    },
+    {
+      "provision_id": "3.7.2.2.",
+      "division": "B",
+      "title": "Water Closets"
+    },
+    {
+      "provision_id": "9.9.8.2.",
+      "division": "B",
+      "title": "Number of Required Exits"
+    },
+    {
+      "provision_id": "3.2.4.1.",
+      "division": "B",
+      "title": "Determination of Requirement for a Fire Alarm System"
+    },
+    {
+      "provision_id": "9.36.2.8.",
+      "division": "B",
+      "title": "Thermal Characteristics of Building Assemblies Below-Grade or in Contact with the Ground"
+    },
+    {
+      "provision_id": "9.36.5.4.",
+      "division": "B",
+      "title": "Calculation Methods"
+    }
+  ]
+}
