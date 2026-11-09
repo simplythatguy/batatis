@@ -4,19 +4,19 @@ Abdel built the product, so he carries the product and the evidence. Amine opens
 
 ## 1. Stage teaser: 90 seconds, 5 slides
 
-The organizers' four questions, each answered on screen: what the tool does (slide 1), what it looks like (slide 2), how it works (slide 3), why us (slides 4 and 5). Everyone stands at the front from the start. Nobody says "over to…": the next speaker starts on the slide change. Amine holds the clicker and advances on the **bold cue word**. Target 88 s; three stopwatch runs.
+The organizers' four questions, each answered on screen: what the tool does (slide 1), what it looks like (slides 2 and 3: five real screens, then the scored code library), how it works (slide 4), why us (slide 5). Everyone stands at the front from the start. Nobody says "over to…": the next speaker starts on the slide change. Amine holds the clicker and advances on the **bold cue word**. Target 88 s; three stopwatch runs.
 
 | Slide | Speaker | Words | Script |
 |---|---|---|---|
 | 1 · Batatis | Amine | 31 | We're Batatis. A builder describes their project in plain words, and Batatis drafts the variance application on the Safety Codes Council's own form, with every code article quoted **word for word.** |
-| 2 · Every rule, scored. | Abdel | 40 | This is what it looks like. Batatis scores all 2,080 articles in Division B of the building code against your project. For this house, a roof soffit close to the property line, it lands on the article Alberta **varies most.** |
-| 3 · How it works. | Abdel | 60 | How it works, in four steps. It reads your words and keeps the source of every fact. AI ranks the code, and a pick that can't quote the code is thrown out. Section C is a lookup from the code's own tables, not AI. Then it drafts the six statements, each with its source. You review; the officer **checks completeness.** |
-| 4 · Tested on the regulator’s own answers | Omer | 45 | Why us? We tested it on the regulator's own answers: 64 real Alberta records, article numbers removed. Batatis put the cited article first in 54. Keyword search: 26. Made-up articles shown: zero. And it already runs for Calgary and Edmonton on the **Council's own form.** |
-| 5 · Try to fool it. | Omer | 45 | We also test it like a skeptic. A tester once answered "What are your qualifications?" with "I build a thousand homes a year", and it let that slide. Now it says: that's experience, not a qualification. Come to our table and try to fool it. |
+| 2 · What it looks like. | Amine | 37 | Here's the app. You describe the project, and the assistant answers questions as you go. Batatis shows what it read, scores the code, drafts your case, and the officer reviews the same application on the **other side.** |
+| 3 · Every rule, scored. | Abdel | 39 | This is the part we're proudest of. Batatis scores all 2,080 articles in Division B against your project. For this house, a soffit near the property line, it lands on the article Alberta varies most, quoted **word for word.** |
+| 4 · How it works. | Abdel | 48 | How it works: it reads your words and keeps the source of every fact. AI ranks the code, and a pick that can't quote the code is thrown out. Section C is a lookup, not AI. Then it drafts the six statements with sources, and the **officer decides.** |
+| 5 · Tested on the regulator’s own answers | Omer | 66 | Why us? We tested it on the regulator's own answers: 64 real Alberta records, article numbers removed. Batatis put the cited article first in 54. Keyword search: 26. Made-up articles: zero. And we test it like skeptics. Tell it "I build a thousand homes a year" as a qualification, and it says that's experience, not a qualification. Come to our table and try to fool it. |
 
-Total 221 words, about 88 s. If a run goes over 88 s, cut in this order: "in Division B of the building code" (slide 2), "And it already runs for Calgary and Edmonton on the Council's own form." (slide 4), "It reads your words and keeps the source of every fact." (slide 3).
+Total 221 words, about 88 s. Cut in this order if a run goes over 88 s: "and the assistant answers questions as you go" (slide 2), "This is the part we're proudest of." (slide 3), "Then it drafts the six statements with sources," (slide 4).
 
-Why each line is true: 2,080 is the count of Division B articles the library scores (42 might apply and 2,038 unlikely for this house); "the article Alberta varies most" counts article entries (1,501 of 3,088, Jan–Jun 2026); "shows it first in 54" is the measure itself; "made-up articles shown: zero" holds for the run the app ships; the app supports only Calgary and Edmonton today.
+Why each line is true: 2,080 is the number of Division B articles the code library scores for an application (42 might apply and 2,038 unlikely for this house); "the article Alberta varies most" counts article entries (1,501 of 3,088, Jan–Jun 2026); "first in 54" is the measure itself; "made-up articles: zero" holds for the run the app ships; the assistant, the scored library, the drafted case and the officer review are all real screens from the Nov 9 build.
 
 ## 2. Private judging: 8 minutes (5:00 pitch and demo, 3:00 questions)
 
