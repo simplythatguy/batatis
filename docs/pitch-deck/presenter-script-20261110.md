@@ -2,20 +2,21 @@
 
 Abdel built the product, so he carries the product and the evidence. Amine opens and runs the clock. Omer closes and owns the officer side and the business minute.
 
-## 1. Stage teaser: 90 seconds, 4 slides
+## 1. Stage teaser: 90 seconds, 5 slides
 
-Everyone stands at the front from the start. Nobody says "over to…": the next speaker starts on the slide change. Amine holds the clicker and advances on the **bold cue word**. Target 88 s; three stopwatch runs.
+The organizers' four questions, each answered on screen: what the tool does (slide 1), what it looks like (slide 2), how it works (slide 3), why us (slides 4 and 5). Everyone stands at the front from the start. Nobody says "over to…": the next speaker starts on the slide change. Amine holds the clicker and advances on the **bold cue word**. Target 88 s; three stopwatch runs.
 
 | Slide | Speaker | Words | Script |
 |---|---|---|---|
-| 1 · Batatis | Amine | 37 | We're Batatis. A builder describes their project in plain words. Batatis drafts the variance application on the Safety Codes Council's own form, with every code article quoted word for word. And it shows the officer what's **missing.** |
-| 2 · Code. Your design. The difference. | Abdel | 71 | Take the article Alberta varies most: a roof soffit close to the property line. The builder types one paragraph, no article numbers. Batatis finds the article and puts the code, their design and the difference side by side. Section C comes straight from the code's own tables. Then it drafts the six statements the form asks for, each with its source. The builder checks them, and out comes the **Council's form.** |
-| 3 · Tested on the regulator's own answers | Abdel | 55 | Does it find the right article? We took 64 real Alberta records and removed the article numbers. The answer key is the article the regulator actually cited. Batatis shows it first in 54. Keyword search: 26. Made-up articles shown: zero. If the AI can't quote the code word for word, its pick is **thrown out.** |
-| 4 · Try to fool it. | Omer | 57 | Why us? We test it like a skeptic would. A tester once answered "What are your qualifications?" with "I build a thousand homes a year", and it let that slide. Now it says: that's experience, not a qualification. It never says a design is safe; the officer decides. Come to our table and try to fool it. |
+| 1 · Batatis | Amine | 31 | We're Batatis. A builder describes their project in plain words, and Batatis drafts the variance application on the Safety Codes Council's own form, with every code article quoted **word for word.** |
+| 2 · Every rule, scored. | Abdel | 40 | This is what it looks like. Batatis scores all 2,080 articles in Division B of the building code against your project. For this house, a roof soffit close to the property line, it lands on the article Alberta **varies most.** |
+| 3 · How it works. | Abdel | 60 | How it works, in four steps. It reads your words and keeps the source of every fact. AI ranks the code, and a pick that can't quote the code is thrown out. Section C is a lookup from the code's own tables, not AI. Then it drafts the six statements, each with its source. You review; the officer **checks completeness.** |
+| 4 · Tested on the regulator’s own answers | Omer | 45 | Why us? We tested it on the regulator's own answers: 64 real Alberta records, article numbers removed. Batatis put the cited article first in 54. Keyword search: 26. Made-up articles shown: zero. And it already runs for Calgary and Edmonton on the **Council's own form.** |
+| 5 · Try to fool it. | Omer | 45 | We also test it like a skeptic. A tester once answered "What are your qualifications?" with "I build a thousand homes a year", and it let that slide. Now it says: that's experience, not a qualification. Come to our table and try to fool it. |
 
-Total 220 words, about 88 s. If a run goes over 88 s, cut in this order: "no article numbers" (slide 2), "like a skeptic would" (slide 4), "The answer key is the article the regulator actually cited." (slide 3; the footnote keeps it). If the organizers assign a table number, say "Come to table N" and tell Abdel so the slide can be updated.
+Total 221 words, about 88 s. If a run goes over 88 s, cut in this order: "in Division B of the building code" (slide 2), "And it already runs for Calgary and Edmonton on the Council's own form." (slide 4), "It reads your words and keeps the source of every fact." (slide 3).
 
-Why each line is true: "shows it first in 54" is the measure itself; "made-up articles shown: zero" holds for the run the app ships; "the article Alberta varies most" counts article entries (1,501 of 3,088, Jan–Jun 2026); "drafts" leaves the builder as the checker.
+Why each line is true: 2,080 is the count of Division B articles the library scores (42 might apply and 2,038 unlikely for this house); "the article Alberta varies most" counts article entries (1,501 of 3,088, Jan–Jun 2026); "shows it first in 54" is the measure itself; "made-up articles shown: zero" holds for the run the app ships; the app supports only Calgary and Edmonton today.
 
 ## 2. Private judging: 8 minutes (5:00 pitch and demo, 3:00 questions)
 
@@ -34,7 +35,7 @@ The soffit paragraph (example data):
 | 0:35–0:50 | Abdel | Here's what I understood | Every fact it read is here: the wall at 0.3 metres, the overhang edge at 0.2. It doesn't ask what you already told it. What it can't know, it asks once. |
 | 0:50–1:10 | Abdel | Your case → Qualifications, type `I build 1000 homes a year` | A tester gave us exactly this answer, and we used to accept it. Now it wants a credential, like P.Eng. with APEGA, or an honest "none yet". It says when it isn't sure instead of filling the box. |
 | 1:10–1:40 | Abdel | Rule card → comparison | It decided this is the alternative-solution path. Sentence 9.10.15.5.(8): the code's acceptable solution, quoted word for word from NBC 2023 Alberta Edition, beside the builder's own words. If a quote isn't in the code, the pick is thrown out. The other rules that may apply are on one screen, one tap each. |
-| 1:40–1:50 | Abdel | Section C in the application | Objectives and functional statements come from the code's attribution tables. That's a lookup, not AI. |
+| 1:40–2:00 | Abdel | Code library → Section C in the application | This is the code library: all 2,080 Division B articles, each scored for this project, with the code text verbatim. Section C's objectives and functional statements come from the code's attribution tables. That's a lookup, not AI. |
 | 1:50–2:10 | Abdel | Your case | Six statements on one screen, a source under every claim. Maintenance and operation, and qualifications, are the two the official flowchart leaves out; Division C, Article 2.3.1.1 requires them. Where nothing supports a statement, it asks instead of inventing one. |
 | 2:10–2:20 | Abdel | Proof | Here it stops. It says what the evidence must cover and when a professional may be needed. It never writes that evidence. |
 | 2:20–2:30 | Abdel | Send → Download | What's missing stays listed, and the final form stays locked until nothing required is missing. The download is the Council's form, on its own; supporting documents are a separate file. Now the officer. |
