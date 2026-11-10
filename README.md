@@ -162,7 +162,7 @@ For applicants:
 - Get a Section D evidence plan that flags when a professional is required.
 - For the articles varied most often, enter your numbers and see whether the design departs from the code's standard way.
 - Learn when your city has a pre-reviewed path for your situation.
-- Search and read the building code in the code library.
+- Search and read the building code in the code library. Choose an application and score how relevant each article is to its description. Scores are estimates, and changing the description marks them out of date.
 - See a checklist of missing items.
 - Download the Council's variance form as a PDF. A draft works at any time. For Calgary and Edmonton, the final form unlocks when nothing required is missing.
 - Submit to the City of Edmonton or the City of Calgary, and resubmit after a return.
@@ -314,6 +314,16 @@ The filter catches common phrasings, not every one. The questions screen shows t
 
 CodeDB is a SQLite database of the building code. You build it on your computer from the official PDFs of the National Building Code, 2023 Alberta Edition, second printing. Applications and accounts live in SQLite on your computer, or in PostgreSQL on Neon when the app is hosted. The web assistant answers with Claude Haiku 5.5 when `ANTHROPIC_API_KEY` is set, or with GPT-4.1 mini from OpenAI when only `OPENAI_API_KEY` is set. Web voice uses Grok from xAI.
 
+### Code Library relevance
+
+![The project description goes through Score relevance, Jev scores all 2,080 Division B articles and rescores the top 60, and the Code Library displays the rescore where available or the first score otherwise](docs/readme/code-library-relevance.png)
+
+The Code Library has a separate scoring path. Choose an application and click **Score relevance**. Jev 1.13.0, a probability model from TypeSafe, estimates whether each article directly governs the project description. It scores all 2,080 Division B articles using cards capped at 700 characters, then rescores the top 60. Each article displays its second score when available, or its first score otherwise.
+
+Scores are saved for that application. Editing its description marks them out of date until you rescore. These percentages estimate relevance, not compliance or safety, and do not confirm articles for Section C. The application's article-discovery workflow above uses deterministic search and optional Haiku ranking. The Code Library explicitly selects Jev even with that default workflow.
+
+Live library scoring needs `BATATIS_LIVE=1`, a TypeSafe key, and AI access for the account when access codes are required. Without them, scoring is unavailable. See [`engine/relevance.py`](engine/relevance.py), [`engine/identify/__init__.py`](engine/identify/__init__.py), and [`engine/routes_relevance.py`](engine/routes_relevance.py).
+
 Before any text goes to an AI service, Batatis removes the names, contact details, and addresses that it recognizes. The web engine's daily spend cap, US$5 by default, stops its AI calls when it is reached.
 
 <details>
@@ -322,6 +332,7 @@ Before any text goes to an AI service, Batatis removes the names, contact detail
 - **Reading, document review, and drafting use Claude Sonnet 5.5.** They moved from OpenAI models on 28 October 2026.
 - **Finding and ranking code articles uses Claude Haiku 5.5 at medium effort.** It reads the table of contents of Division B, then the leading 72 articles, each as its heading and the first 700 characters of its text. On the 64 real records this put a cited article first in 54 cases, against 46 for the ranking alone and 26 for the search alone. The engine sends the measured requests, except that the table of contents goes inline instead of as a file and its candidates are capped at 12. A model that read whole articles was not needed for that gain, and Haiku is the cheapest Claude model. [`engine/identify/pipeline.json`](engine/identify/pipeline.json) holds these settings, and [`engine/tests/test_workflow_profile.py`](engine/tests/test_workflow_profile.py) fails if a model, effort, or limit changes.
 - **The assistant uses Claude Haiku 5.5.** It answers from the application's own facts.
+- **Code Library relevance uses Jev 1.13.0.** This separate path scores all Division B articles and rescores the top 60. The [workflow contract test](engine/tests/test_workflow_profile.py) checks that it keeps the Jev configuration. The article-discovery bakeoff above does not measure these relevance percentages.
 
 No officer has graded a Batatis application, and no applicant has run the whole flow with metering on. The bakeoff measured code identification and the finished application with simulated applicants and an AI grader. The October 25 [decision record](docs/evaluations/workflow-decision-20261025.md) and its [evidence snapshot](docs/evaluations/workflow-accuracy-evidence-20261025.json) stay in the repository as history.
 
@@ -547,14 +558,14 @@ BATATIS_LIVE_ELEPHANT=0
 BATATIS_DAILY_SPEND_CAP_USD=5
 ```
 
-The AI steps in [How Batatis works](#how-batatis-works) need only your Anthropic key. Paste it after `ANTHROPIC_API_KEY=`, and set `BATATIS_LIVE=1`:
+The application's reading, drafting, and article ranking need your Anthropic key. Paste it after `ANTHROPIC_API_KEY=`, and set `BATATIS_LIVE=1`:
 
 ```dotenv
 ANTHROPIC_API_KEY=
 BATATIS_LIVE=1
 ```
 
-The other keys are optional. They serve a fallback assistant and older search settings, explained below.
+The other keys are optional. Code Library relevance scoring needs a TypeSafe key. OpenAI provides a fallback assistant, and other keys support alternate search settings, explained below.
 
 #### `ANTHROPIC_API_KEY`
 
@@ -577,10 +588,14 @@ Get a key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys
 
 #### `TYPESAFE_API_KEY`
 
-Optional. TypeSafe runs Jev, a model that answers questions with a probability instead of writing text. Only the older search setting uses it: with `BATATIS_IDENTIFY_SCREEN=jev`, Jev 1.13.0 scores all 2,080 articles in Division B and reranks the top 60. The example file has no line for this key, so add `TYPESAFE_API_KEY=` if you use it, and set `BATATIS_LIVE=1`. Batatis also accepts the same key as `JEV_API_KEY`. If neither is set, it looks in the macOS Keychain or the Linux secret store, then in `~/.config/jev/credentials`.
+Required for live Code Library relevance scoring with the default configuration. TypeSafe runs Jev, a model that answers questions with a probability instead of writing text. Jev 1.13.0 scores all 2,080 Division B articles and rescores the top 60 when you click **Score relevance**. You do not need to change `BATATIS_IDENTIFY_SCREEN` for this. The older application search setting, `BATATIS_IDENTIFY_SCREEN=jev`, also uses Jev.
+
+The example file has no line for this key, so add `TYPESAFE_API_KEY=` and set `BATATIS_LIVE=1`. Batatis also accepts the same key as `JEV_API_KEY`. If neither is set, it looks in the macOS Keychain or the Linux secret store, then in `~/.config/jev/credentials`.
 
 Files that use it:
 
+- [`engine/relevance.py`](engine/relevance.py)
+- [`engine/routes_relevance.py`](engine/routes_relevance.py)
 - [`engine/identify/jevkit/keystore.py`](engine/identify/jevkit/keystore.py)
 - [`engine/identify/jevkit/client.py`](engine/identify/jevkit/client.py)
 - [`engine/identify/jev_runtime.py`](engine/identify/jev_runtime.py)
