@@ -316,7 +316,7 @@ CodeDB is a SQLite database of the building code. You build it on your computer 
 
 ### Code Library relevance
 
-![The project description goes through Score relevance, Jev scores all 2,080 Division B articles and rescores the top 60, and the Code Library displays the rescore where available or the first score otherwise](https://raw.githubusercontent.com/simplythatguy/batatis/f427416a4a6e5b1f51cb67e86d932e297c52ea7d/docs/readme/code-library-relevance.png)
+![The project description goes through Score relevance, Jev scores all 2,080 Division B articles and rescores the top 60, and the Code Library displays the rescore where available or the first score otherwise](https://github.com/simplythatguy/batatis/raw/f427416a4a6e5b1f51cb67e86d932e297c52ea7d/docs/readme/code-library-relevance.png)
 
 The Code Library has a separate scoring path. Choose an application and click **Score relevance**. Jev 1.13.0, a probability model from TypeSafe, estimates whether each article directly governs the project description. It scores all 2,080 Division B articles using cards capped at 700 characters, then rescores the top 60. Each article displays its second score when available, or its first score otherwise.
 
