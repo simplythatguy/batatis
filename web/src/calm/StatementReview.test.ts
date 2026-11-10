@@ -39,8 +39,15 @@ function store(over: { refuse?: string } = {}) {
   return s;
 }
 
+/** The engine's answer check as the card calls it: accepts everything unless a test refuses an answer. */
+const verdicts = { refuse: new Map<string, string>(), asked: [] as { field: string; answer: string }[] };
 const harness = (s: ReturnType<typeof store>) => componentHarness(new URL("./StatementReview.tsx", import.meta.url), "StatementReview", {
-  "../applicantDrafts": { statementDrafts }, "../model": { PROCESS_FIELDS },
+  "../applicantDrafts": { statementDrafts }, "../model": { PROCESS_FIELDS, PROCESS_FACT },
+  "../api/client": { engine: { checkAnswer: async (_id: string, body: { field: string; answer: string }) => {
+    verdicts.asked.push(body);
+    const reason = verdicts.refuse.get(body.answer);
+    return reason ? { ok: false, reason } : { ok: true, reason: "" };
+  } } },
   "../store": { useCase: () => s }, "./begin": { useCurrentApplication: () => ({ locked: false }) },
   "./ApplicantDrafts": { DraftContent: function DraftContent() { return null; } }, "./icons": { Icon24: "Icon24" }, "./ui": { CIcon: "CIcon" },
 });
@@ -88,7 +95,7 @@ test("gap answers join the statement after it is accepted; professional question
   assert.match(text(rows(tree)[1]), /For your professionalWho signs the fire analysis\?/);
   input[0].props.onChange({ target: { value: "A detached garage on the east lot." } });
   tree = await h.render();
-  button(rows(tree)[1], "Add")[0].props.onClick();
+  await button(rows(tree)[1], "Add")[0].props.onClick();
   tree = await h.render();
   assert.equal(s.c.process.risk, "Risk assessment wording.\n\nA detached garage on the east lot.");
   assert.match(text(rows(tree)[1]), /AddedWho lives next door\?/);
@@ -96,7 +103,7 @@ test("gap answers join the statement after it is accepted; professional question
   const only = nodes(rows(tree)[5], (n) => n.type === "input")[0];
   only.props.onChange({ target: { value: "Jordan Lee, the owner." } });
   tree = await h.render();
-  button(rows(tree)[5], "Add")[0].props.onClick();
+  await button(rows(tree)[5], "Add")[0].props.onClick();
   assert.equal(s.c.process.qualifications, "Jordan Lee, the owner.");
   h.unmount();
 });
@@ -168,7 +175,7 @@ test("a gap answer is added once, even after leaving the review and coming back"
     tree = await h.render();
     nodes(rows(tree)[1], (n) => n.type === "input")[0].props.onChange({ target: { value: "A detached garage on the east lot." } });
     tree = await h.render();
-    button(rows(tree)[1], "Add")[0].props.onClick();
+    await button(rows(tree)[1], "Add")[0].props.onClick();
   };
   await add();
   h.unmount();
@@ -182,7 +189,7 @@ test("a gap answer is added once, even after leaving the review and coming back"
   tree = await h.render();
   nodes(rows(tree)[1], (n) => n.type === "input")[0].props.onChange({ target: { value: "garage" } });
   tree = await h.render();
-  button(rows(tree)[1], "Add")[0].props.onClick();
+  await button(rows(tree)[1], "Add")[0].props.onClick();
   assert.equal(s.c.process.risk, "Risk assessment wording.\n\nA detached garage on the east lot.\n\ngarage");
   h.unmount();
 });
@@ -213,5 +220,25 @@ test("statements a request left undrafted can be drafted again once nothing wait
   for (const p of PROCESS_FIELDS) s.c = { ...s.c, process: { ...s.c.process, [p.id]: s.c.process[p.id] || "Written." } };
   tree = await h.render();
   assert.equal(button(tree, "Draft again").length, 0, "nothing left to draft");
+  h.unmount();
+});
+
+
+test("a typed non-answer is refused with its reason and never joins the statement", async () => {
+  const s = store();
+  verdicts.refuse.set("I build 1000 homes a year", "That’s experience, not a qualification. Name a registration, like P.Eng. with APEGA, or say none yet.");
+  const h = await harness(s);
+  let tree = await h.render();
+  await button(tree, "Accept all")[0].props.onClick();
+  tree = await h.render();
+  const only = nodes(rows(tree)[5], (n) => n.type === "input")[0];
+  only.props.onChange({ target: { value: "I build 1000 homes a year" } });
+  tree = await h.render();
+  await button(rows(tree)[5], "Add")[0].props.onClick();
+  tree = await h.render();
+  assert.equal(s.c.process.qualifications, "", "the refused words are not added");
+  assert.match(text(rows(tree)[5]), /That’s experience, not a qualification/);
+  assert.equal(JSON.stringify(verdicts.asked.at(-1)), JSON.stringify({ field: PROCESS_FACT.qualifications, answer: "I build 1000 homes a year", question: "Who is responsible?" }));
+  verdicts.refuse.clear();
   h.unmount();
 });

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -27,7 +28,10 @@ def _web_notice() -> str:
 
 
 def _text_files():
-    for path in ROOT.rglob('*'):
+    """Tracked and new files only: ignored local data and agent worktrees hold stale copies of the notice."""
+    listed = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard', '-z'], cwd=ROOT, check=True,
+                            capture_output=True).stdout.decode().split('\0')
+    for path in (ROOT / name for name in listed if name):
         if not path.is_file():
             continue
         if SKIP.intersection(path.parts):

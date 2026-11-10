@@ -193,7 +193,14 @@ def read_text(text: str, origin: Origin, *, codes=None, outbound: Outbound = scr
     out.model = ModelPass(status=run.status, model=READER_VERSION if run.status == 'live' else None,
                           reason=run.reason, dropped=run.dropped, input_tokens=run.input_tokens,
                           output_tokens=run.output_tokens)
+    # Words the rules already read as a named field ("its outer edge is 0.20 m from the property line")
+    # are that field's row, not a second "What we read" statement of the same words.
+    # The proposed alternative is a whole sentence; the same words as a statement join it on the card.
+    ruled = [(hit.start, hit.end) for hit in [*reading.hits, *(h for hits in reading.conflicts.values() for h in hits)]
+             if hit.field != 'alternative_description']
     for item in run.facts:
+        if item.field == model_pass.STATEMENT and any(item.start <= a and b <= item.end for a, b in ruled):
+            continue
         quote = text[item.start:item.end]
         name = item.field if item.field != model_pass.STATEMENT else \
             'statement.' + hashlib.sha256(' '.join(quote.split()).encode()).hexdigest()[:10]

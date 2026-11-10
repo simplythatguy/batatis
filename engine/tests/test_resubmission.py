@@ -26,7 +26,7 @@ def test_resubmit_keeps_identity_history_valid_reviewer_and_real_changes(scene):
     store, clients, users = scene
     returned = sent_back(scene)
     path = '/cases/' + returned['id']
-    changed = clients['owner'].post(path + '/facts', json=fact('legal_description', 'Synthetic revised lot B').model_dump())
+    changed = clients['owner'].post(path + '/facts', json=fact('legal_description', 'Synthetic revised lot 2 block B').model_dump())
     assert changed.status_code == 200, changed.text
     changed = clients['owner'].post(path + '/facts', json=fact('evidence.synthetic.title', 'Synthetic revision B report').model_dump())
     assert changed.status_code == 200, changed.text
@@ -42,7 +42,7 @@ def test_resubmit_keeps_identity_history_valid_reviewer_and_real_changes(scene):
     assert submission['returned_at'] == returned['decision']['at'] and submission['comparison_available']
     changes = {change['field']: change for change in submission['changes']}
     assert changes['legal_description']['before'] == 'Synthetic lot 1 block 2 plan 3'
-    assert changes['legal_description']['after'] == 'Synthetic revised lot B'
+    assert changes['legal_description']['after'] == 'Synthetic revised lot 2 block B'
     assert changes['evidence.synthetic.title']['after'] == 'Synthetic revision B report'
     assert 'owner_name' not in changes
     # History/notes distinguish a re-submission and preserve the first event.
@@ -187,7 +187,7 @@ def test_repeated_return_rounds_keep_decisions_and_compare_against_the_latest_re
     store, clients, _ = scene
     returned = sent_back(scene)
     path = '/cases/' + returned['id']
-    for value in ['Synthetic lot B', 'Synthetic lot C']:
+    for value in ['Synthetic lot 2 block B', 'Synthetic lot 3 block C']:
         assert clients['owner'].post(path + '/facts', json=fact('legalDescription', value).model_dump()).status_code == 200
         revised = clients['owner'].post(path + '/submit', json={}).json()
         change = next(c for c in revised['submissions'][-1]['changes'] if c['field'] == 'legal_description')
@@ -201,7 +201,7 @@ def test_repeated_return_rounds_keep_decisions_and_compare_against_the_latest_re
         if value.endswith('B'):
             assert change['before'] == 'Synthetic lot 1 block 2 plan 3'
         else:
-            assert change['before'] == 'Synthetic lot B'
+            assert change['before'] == 'Synthetic lot 2 block B'
     saved = store.get(returned['id'])
     assert len(saved.decision_history) == 3  # identical return text in successive rounds still counts
     assert [s.number for s in saved.submissions] == [1, 2, 3]

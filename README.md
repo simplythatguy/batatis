@@ -138,7 +138,7 @@ So Batatis keeps the flowchart as its checklist, and changes who does each box:
 
 **Mistakes it doesn't let through**
 
-- **Made-up code articles.** None reach the screen. The quote check threw out 5 of 236 AI picks before they appeared.
+- **Made-up code articles.** None reach the screen. In the ranking Batatis runs, the quote check threw out 1 of 287 AI picks before they appeared.
 - **Claims that a design complies or is safe.** None in the text Batatis wrote for the 64 records, checked with its own wording filter.
 - **Dead ends and wrong turns.** On the 64 records, a rule that didn't apply ended 2 applications, 2 building-code questions were sent to another safety code, and 1 variance was read as following the code. All five are fixed, and new tests run the real records through these checks.
 - **Wrong Section C.** It never comes from a person or a model. It is looked up.

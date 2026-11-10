@@ -89,3 +89,17 @@ test("answered fixture counts exclude deferred credentials and include known evi
   c = reducer(c, { type: "noteProfessionalWork", work: { basis: professionalWorkBasis(c), professional: { required: "yes", general_required: "no", reasons: [], questions: [], missing_facts: [], scope_note: "Synthetic" }, plan: { items: [{ id: "known", provision_id: "9.10.15.5.(8)", citation: "Synthetic", status: "evidence_listed", objective: null, function: null, performance_issue: "Synthetic", recommended_types: [], attachments: [{ id: "doc", title: "Synthetic report" }] }], notices: [] } } });
   assert.equal(professionalOpenCount(c), 0);
 });
+
+test("an earlier answer is offered for one click, never counted until the applicant confirms it", () => {
+  const c = house();
+  const fourplex = { ...c, description: "A fourplex with larger side windows.", facts: [...c.facts, fact("occupancy", "multi_family"), fact("dwelling_units", 4), fact("sprinklered", "no")] };
+  const units = professionalQuestions(fourplex).find((question) => question.field === "principal_dwelling_units");
+  assert.equal(units?.known, false);
+  assert.equal(units?.suggested, 4, "the dwelling count is offered");
+  const suppression = professionalQuestions(fourplex).find((question) => question.field === "fire_suppression");
+  assert.equal(suppression?.suggested, false, "the sprinkler answer is offered");
+  const suite = { ...fourplex, description: "A house with a basement suite." };
+  assert.equal(professionalQuestions(suite).find((question) => question.field === "principal_dwelling_units")?.suggested, undefined, "a suite keeps the count a real question");
+  const confirmed = reducer(fourplex, { type: "setProfessionalFact", field: "principal_dwelling_units", value: 4 });
+  assert.equal(professionalQuestions(confirmed).find((question) => question.field === "principal_dwelling_units")?.known, true);
+});

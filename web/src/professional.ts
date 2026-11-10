@@ -150,6 +150,8 @@ export interface ProfessionalQuestion {
   value: Fact["value"] | undefined;
   known: boolean;
   deferred: boolean;
+  /** An answer read from an earlier one, waiting for the applicant's check. */
+  suggested?: Fact["value"];
 }
 
 const QUESTIONS: { field: string; label: string; kind: ProfessionalQuestionKind }[] = [
@@ -172,6 +174,25 @@ const QUESTIONS: { field: string; label: string; kind: ProfessionalQuestionKind 
   { field: "registration_number", label: "Professional registration number", kind: "text" },
   { field: "seal", label: "Seal confirmed by your professional", kind: "text" },
 ];
+
+const SUITE_WORDS = /\bsuites?\b|\bbasement (?:apartment|unit)\b|\bgarden suite\b|\bgarage suite\b|\blaneway\b/i;
+
+/**
+ * A screen answer already given under another question: the dwelling count when nothing mentions a
+ * suite, and the sprinkler answer. Offered for one-click confirmation, never counted until confirmed.
+ */
+function derivedValue(c: Case, field: string): Fact["value"] | undefined {
+  if (field === "principal_dwelling_units") {
+    const units = professionalValue(c, "dwelling_units");
+    const words = [c.description, ...c.facts.filter((f) => ["project.description", "alternative_description", "alternative"].includes(f.field) && typeof f.value === "string").map((f) => String(f.value))].join(" ");
+    return typeof units === "number" && Number.isSafeInteger(units) && units >= 1 && !SUITE_WORDS.test(words) ? units : undefined;
+  }
+  if (field === "fire_suppression") {
+    const sprinklered = professionalValue(c, "sprinklered");
+    return sprinklered === "yes" ? true : sprinklered === "no" ? false : undefined;
+  }
+  return undefined;
+}
 
 /** Latest across intake and professional aliases, including withdrawals; never revives an older answer. */
 export function professionalValue(c: Case, fieldId: string): Fact["value"] | undefined {
@@ -239,7 +260,9 @@ export function professionalQuestions(c: Case, missing?: readonly string[]): Pro
       : question.kind === "number" ? typeof value === "number" && Number.isFinite(value) && value > 0 && (question.field.endsWith("_m2") || Number.isSafeInteger(value))
       : question.kind === "role" ? typeof value === "string" && roleConfirmed(value)
       : typeof value === "string" && Boolean(value.trim());
-    return { ...question, value, deferred, known: valid && !deferred };
+    const known = valid && !deferred;
+    const suggested = known || deferred ? undefined : derivedValue(c, question.field);
+    return { ...question, value, deferred, known, ...(suggested === undefined ? {} : { suggested }) };
   }).filter((question) => !needed || question.known || question.deferred || ["role", "registration_number"].includes(question.field) || needed.has(question.field));
 }
 

@@ -16,6 +16,7 @@ from engine.export.sample import sample_case
 from engine.models import Fact, Source
 from engine.store import CaseStore
 from engine.tests.case_builder_fixtures import store_with_synthetic_files
+from engine.tests.download_fixtures import download
 
 pytestmark = pytest.mark.skipif(not form_path().exists(), reason='SCC form not present (git-excluded)')
 
@@ -100,10 +101,10 @@ def test_a_saved_application_whose_pdf_alone_is_over_the_budget_gets_no_embedded
         assert body['kind'] == 'too_large', 'this fixture no longer makes a PDF over the preview budget'
         assert len(response.content) < 2_000 and not fits(body['pdf_bytes']) and body['page_count'] > 500
         assert 'pdf' not in body and 'pages' not in body
-        # The fallback, the draft download, still sends the whole PDF that was measured.
-        draft = client.post(f'/cases/{case["id"]}/export', json={'draft': True})
-        assert draft.status_code == 200 and draft.headers['content-type'] == 'application/pdf'
-        assert len(draft.content) == body['pdf_bytes'] and len(PdfReader(io.BytesIO(draft.content)).pages) == body['page_count']
+        # The fallback, the draft download, still sends every page that was measured, as the form and its
+        # supporting documents.
+        files = download(client, f'/cases/{case["id"]}/export', draft=True)
+        assert sum(len(PdfReader(io.BytesIO(data)).pages) for _name, data in files) == body['page_count']
 
 
 def signup(client, email):

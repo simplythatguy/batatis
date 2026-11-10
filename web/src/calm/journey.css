@@ -149,3 +149,43 @@
 .cf-compare dd > q { display: block; padding-left: 12px; border-left: 2px solid transparent; }
 .cf-compare-gap { padding-left: 12px; border-left: 2px dashed var(--cf-line-2); color: var(--cf-text-2); }
 @media (max-width: 640px) { .cf-compare > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+/* Rules that may apply: one list, a row per rule, one tap to answer. No box per row. */
+.cf-rule-rows { list-style: none; margin: 24px 0 8px; padding: 0; }
+.cf-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--cf-line);
+}
+.cf-rule-row-name { min-width: 0; font-size: 15px; color: var(--cf-text); }
+.cf-rule-row-cite { margin-left: 8px; font-size: 12px; color: var(--cf-text-4); text-decoration: none; font-variant-numeric: tabular-nums; }
+.cf-rule-row-pick { display: flex; gap: 2px; }
+.cf-rule-row-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cf-text-3);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cf-rule-row-opt[aria-pressed="true"] { color: var(--cf-text); font-weight: 600; }
+.cf-rule-row-opt:disabled { cursor: progress; }
+.cf-rule-row-opt:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 1px; }
+.cf-rule-row-why, .cf-rule-row-note { grid-column: 1 / -1; margin: 0; }
+.cf-rule-row-why { font-size: 14px; }
+@media (hover: hover) {
+  .cf-rule-row-opt:hover:not(:disabled) { color: var(--cf-text); background: var(--cf-hover); }
+  .cf-rule-row-cite:hover { color: var(--cf-text); text-decoration: underline; }
+}
+@media (max-width: 640px) {
+  .cf-rule-row { grid-template-columns: minmax(0, 1fr); }
+  .cf-rule-row-pick { margin-left: -10px; }
+}

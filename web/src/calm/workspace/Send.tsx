@@ -117,7 +117,11 @@ export function Send({ download, workspace, sections, zoom }: { download: "" | "
           <h2 id="aw-pack-h">In the package</h2>
           <ul>
             <li><Icon24 name="file" size={15} /><span>Variance form, Part 1</span></li>
-            <li><Icon24 name="file" size={15} /><span>Appendix · your case</span></li>
+            {/* Its own file beside the form: the appendix, the records and the attached files below. */}
+            <li>
+              <Icon24 name="file" size={15} /><span>Supporting documents</span>
+              <span className="aw-meta"><button type="button" className="cf-link-btn" disabled={ex.busy || Boolean(c.exampleId)} onClick={() => void ex.prepare(!officialReady, "supporting")}>Download PDF</button></span>
+            </li>
             {docs.map(doc => {
               const binding = evidenceBinding(c.facts, doc.id);
               const who = valueText(factFor(c, `evidence.${doc.id}.responsible_party`)).trim();

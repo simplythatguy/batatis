@@ -26,6 +26,18 @@ from .professional import (
 from .section_c import section_c_rows
 from .section_d import SupportingDocument, section_d_plan, supporting_documents
 from .drafting_questions import open_questions as open_drafting_questions
+from .answer_check import answer_gaps, canonical as answer_field
+from .fact_aliases import LOGICAL_KEYS
+
+ANSWER_LABELS = {
+    'qualifications': 'who is responsible (qualifications)', 'rationale': 'why your design works',
+    'risk_assessment': 'what could go wrong', 'mitigating_measures': 'what reduces the risk',
+    'assumptions_and_limits': 'when your case holds', 'maintenance_operation': 'upkeep after construction',
+    'owner_name': 'the owner', 'representative': 'the representative', 'mailing_address': 'the mailing address',
+    'civic_address': 'the site address', 'legal_description': 'the legal description',
+    'alternative_description': 'what you will do differently', 'journey.departure': 'what will be different',
+    'professional.registration_number': 'the registration number', 'professional_name': 'the professional’s name',
+}
 
 
 class Gap(CaseGap):
@@ -200,6 +212,18 @@ def _case_constraints(case: Case, codes: Codes, *,
         gaps.append(Gap(id='source:process', section='process', field='process_source',
             message='The Division C documentation source could not be resolved; the source remains uncertain.',
             fix_hint='Restore the source and rerun the review.', routed_to='officer'))
+    # A saved answer that does not answer its question stays open, with its reason, until it is rewritten.
+    for fact_field, value, reason in answer_gaps(case):
+        if _missing(value):
+            continue                                     # a placeholder ("TBD") is already a missing answer
+        key = answer_field(fact_field)
+        logical = LOGICAL_KEYS.get(key, key.removeprefix('process.'))
+        section = ('A' if logical in ('owner_name', 'representative', 'mailing_address') else
+                   'B' if logical in ('civic_address', 'legal_description', 'alternative_description', 'journey.departure') else
+                   'D' if logical.startswith('professional') else 'process')
+        gaps.append(Gap(id=f'answer:{logical}', severity='blocking', section=section, field=logical,
+                        message=f'Your answer to {ANSWER_LABELS.get(logical, "this question")} needs another look: {reason}',
+                        fix_hint=reason))
     for pending in open_drafting_questions(case, accepted_only=True):
         section = ('C' if pending.draft_field.startswith('section_c.') else
                    'D' if pending.draft_field == 'evidence_plan' else

@@ -1,6 +1,7 @@
 """Saved applicant writing and its provenance; independent of the case/fact models."""
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -42,10 +43,15 @@ class DraftQuestion(DraftModel):
     sources: list[DraftCitation] = Field(min_length=1, max_length=8)
 
 
+# A claim the model already labelled ("Plan: …", "Assumption to confirm: …") is labelled once, not twice.
+_OWN_LABEL = re.compile(r'^(?:\s*(?:assumptions?|plans?)(?:\s+to\s+confirm)?\s*:\s*)+', re.I)
+
+
 def assembled_text(claims: list[DraftClaim]) -> str:
-    """The only prose saved as an answer. Assumptions and future work stay labelled."""
+    """The only prose saved as an answer. Assumptions and future work stay labelled, once."""
     prefixes = {'fact': '', 'assumption': 'Assumption: ', 'plan': 'Plan: '}
-    return '\n\n'.join(prefixes[claim.kind] + claim.text for claim in claims)
+    return '\n\n'.join(prefixes[claim.kind] + (_OWN_LABEL.sub('', claim.text) if prefixes[claim.kind] else claim.text)
+                         for claim in claims)
 
 
 class WordingDraft(DraftModel):
@@ -67,7 +73,9 @@ class WordingDraft(DraftModel):
 
     @model_validator(mode='after')
     def _only_claim_prose(self):
-        if self.text != assembled_text(self.claims):
+        # Drafts saved before labels were de-duplicated keep their original assembly.
+        legacy = '\n\n'.join({'fact': '', 'assumption': 'Assumption: ', 'plan': 'Plan: '}[c.kind] + c.text for c in self.claims)
+        if self.text not in (assembled_text(self.claims), legacy):
             raise ValueError('draft text must be assembled solely from its cited claims')
         if not self.claims and not self.questions:
             raise ValueError('a draft needs writing or an explicit gap question')

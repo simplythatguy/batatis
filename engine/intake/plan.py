@@ -2,6 +2,7 @@
 note and the product-route notice. Deterministic: it reads the case and calls no provider."""
 from __future__ import annotations
 
+from ..fact_aliases import FIELD_KEYS
 from ..models import Case, Fact
 from ..models_intake import IntakePlan, ScopeCheck
 from .fork import assess
@@ -19,7 +20,9 @@ def _latest(case: Case) -> dict[str, Fact]:
     for fact in case.facts:
         # Saved code-check counts use this alias. A newer withdrawal must also
         # replace the older value before the next applicant question is chosen.
-        out['storeys' if fact.field == 'building.storeys' else fact.field] = fact
+        # Section A/B answers saved under the form's own names ("owner", "municipalAddress") answer
+        # the same questions, so they are not asked again.
+        out['storeys' if fact.field == 'building.storeys' else FIELD_KEYS.get(fact.field, fact.field)] = fact
     return out
 
 

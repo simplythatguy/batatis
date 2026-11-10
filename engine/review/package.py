@@ -57,8 +57,88 @@ def _parts(snapshot, codes, result=None):
     return parts
 
 
+@dataclass
+class _Split:
+    """A Batatis form and its supporting-documentation file, uploaded together (see export/download.py)."""
+    form: int            # upload indexes
+    supporting: int
+    form_pages: int
+    form_data: bytes
+    name: str
+    data: bytes
+
+
+def _rejoin(uploads: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], _Split | None]:
+    """Read a form and the supporting file that names it as the one package they were cut from."""
+    import hashlib
+    import io
+
+    from pypdf import PdfReader, PdfWriter
+
+    from ..export.download import FORM_HASH_KEY
+
+    forms = {hashlib.sha256(data).hexdigest(): index for index, (_name, data) in enumerate(uploads)}
+    for index, (name, data) in enumerate(uploads):
+        try:
+            reader = PdfReader(io.BytesIO(data))
+            form = forms.get(str((reader.metadata or {}).get(FORM_HASH_KEY) or ''))
+            if form is None or form == index:
+                continue
+            writer = PdfWriter(clone_from=io.BytesIO(uploads[form][1]))
+            form_pages = len(writer.pages)
+            for page in reader.pages:
+                writer.add_page(page)
+            joined = io.BytesIO()
+            writer.write(joined)
+        except Exception:  # noqa: BLE001 - an unreadable file is reported by the ordinary reader
+            continue
+        rest = [*uploads]
+        rest[form] = (uploads[form][0], joined.getvalue())
+        del rest[index]
+        return rest, _Split(form, index, form_pages, uploads[form][1], name, data)
+    return uploads, None
+
+
+def _unsplit(parts: Parts, split: _Split) -> Parts:
+    """Point back into the two uploaded files: pages after the form are the supporting file's own pages."""
+    import hashlib
+
+    from pydantic import BaseModel
+
+    form = split.form - (split.form > split.supporting)
+    package = parts.files[form]
+    joined_name = package.name
+
+    def walk(value):
+        if isinstance(value, BaseModel):
+            if getattr(value, 'file', None) == joined_name:
+                if 'page' not in type(value).model_fields:      # a document row: attachments follow the form
+                    value.file = split.name
+                elif value.page is not None and value.page > split.form_pages:
+                    value.file, value.page = split.name, value.page - split.form_pages
+            for name in type(value).model_fields:
+                walk(getattr(value, name))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+
+    walk([parts.fields, parts.findings, parts.documents, parts.citations, parts.section_c, parts.policy])
+    parts.files[form] = package.model_copy(update={'sha256': hashlib.sha256(split.form_data).hexdigest(),
+                                                   'size': len(split.form_data), 'pages': split.form_pages})
+    parts.files.insert(split.supporting, InputFile(
+        name=split.name, sha256=hashlib.sha256(split.data).hexdigest(), size=len(split.data),
+        pages=package.pages - split.form_pages, role='attachment',
+        note=f'Supporting documentation for {joined_name}, read with it as one package.'))
+    return parts
+
+
 def review_uploads(uploads, codes) -> Parts:
-    return _parts(from_uploads(uploads), codes)
+    uploads, split = _rejoin(list(uploads))
+    parts = _parts(from_uploads(uploads), codes)
+    return _unsplit(parts, split) if split else parts
 
 
 def review_case(case, codes, store=None) -> Parts:

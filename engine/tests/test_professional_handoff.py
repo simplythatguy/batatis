@@ -74,7 +74,7 @@ def test_changed_applicant_content_invalidates_resolution_but_preserves_provenan
     assert officer.post(f'/review/{case.id}/decision', json={'outcome': 'return',
         'message': 'SYNTHETIC: clarify the applicant scope before continuing.'}).status_code == 200
     assert owner.post(f'/cases/{case.id}/facts', json=fact('alternative_description',
-        'SYNTHETIC changed applicant scope.').model_dump()).status_code == 200
+        'SYNTHETIC changed applicant scope for the wall.').model_dump()).status_code == 200
     assert owner.get(f'/cases/{case.id}/professional').json()['resolution'] is None
     gaps = owner.get(f'/cases/{case.id}/gaps').json()['items']
     assert any(g['field'] == 'professional_requirement' and g['severity'] == 'blocking' for g in gaps)

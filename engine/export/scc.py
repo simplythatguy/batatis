@@ -3,7 +3,8 @@
 Steps: check the blank form's SHA-256 against the version-keyed field map, measure applicant values at normal
 size and grow or continue their supplied-form cells (legacy forms use appendix references), fill with pypdf,
 and flatten applicant content while retaining unfilled signature/date and consent fields. Current explicit
-signatures are painted into their source boxes. The generated appendix and attached PDFs follow the form.
+signatures are painted into their source boxes. The generated appendix and attached PDFs follow the form in the
+evaluated package; the applicant downloads the form as its own file and the rest beside it (download.py).
 Drafts carry a quiet mark on every page; unresolved items stay in metadata and the result.
 
 Export refuses while a fact is unconfirmed, a blocking gap is open or a required field is empty, unless

@@ -25,6 +25,7 @@ from .code_library import CodeTOC, ProvisionContext, provision_context, table_of
 from .codes import CodeDbMissing, Codes
 from .export import (EXPORT_FAILED_DETAIL, ExportBlocked, ExportError, FORM_NOT_FOUND_DETAIL, FormNotFound,
                      export_case)
+from .export.download import file_name as download_name, split as split_package
 from .export.preview import ENTRY_BYTES, PAYLOAD_BUDGET, RESPONSE_CAP, encoded, fits as preview_fits, page_images
 from .http_guard import HttpGuard
 from .jurisdictions import export_notice
@@ -57,6 +58,8 @@ class SectionCRequest(BaseModel):
 
 class ExportRequest(BaseModel):
     draft: bool = False
+    # The Council form is its own file; its supporting documentation (appendix, records, attachments) is another.
+    part: Literal['form', 'supporting'] = 'form'
 
 
 class PreviewPage(BaseModel):
@@ -174,7 +177,7 @@ def _pdf_from_body(body: bytes, content_type: str, filename: str | None) -> tupl
 
 def create_app(store: CaseStore | None = None, codes: Codes | None = None, *,
                relevance_judge_factory: Callable[[], Judge] | None = None,
-               drafting_provider_factory=None, drafting_registry=None) -> FastAPI:
+               drafting_provider_factory=None, drafting_registry=None, answer_judge_factory=None) -> FastAPI:
     if store is None:
         assert_durable_when_hosted()
     state = {'store': store, 'codes': codes}
@@ -367,18 +370,23 @@ def create_app(store: CaseStore | None = None, codes: Codes | None = None, *,
     def export(case_id: str, body: ExportRequest | None = None):
         case = read_case(case_id)
         draft = bool(body and body.draft)
+        part = body.part if body else 'form'
         res = run_export(case, draft)
-        if os.environ.get('VERCEL') and len(res.pdf) > RESPONSE_CAP:
+        form, supporting = split_package(res)
+        data = form if part == 'form' else supporting
+        if data is None:
+            raise HTTPException(404, 'This application has no supporting documents.')
+        if os.environ.get('VERCEL') and len(data) > RESPONSE_CAP:
             # The hosted app cannot return a body this large; say so instead of failing without a reason.
-            raise HTTPException(413, f'This package is {len(res.pdf) / 1_000_000:.1f} MB, more than the website can '
+            raise HTTPException(413, f'This file is {len(data) / 1_000_000:.1f} MB, more than the website can '
                                      'send. Attach smaller supporting documents.')
-        name = f'{case_id}-scc-variance{"-DRAFT" if draft else ""}.pdf'
+        name = download_name(case, draft=draft, part=part)
         headers = {'Content-Disposition': f'attachment; filename="{name}"'}
         notice = export_notice(case)   # from the case's jurisdiction pack; never a block
         if notice:
             # Its own header, so the standard privacy notice in X-Batatis-Notice is kept.
             headers['X-Batatis-Jurisdiction-Notice'] = notice
-        return Response(res.pdf, media_type='application/pdf', headers=headers)
+        return Response(data, media_type='application/pdf', headers=headers)
 
     @app.get('/cases/{case_id}/export/preview', response_model=ExportPreviewResult,
              response_model_exclude_none=True)
@@ -473,6 +481,8 @@ def create_app(store: CaseStore | None = None, codes: Codes | None = None, *,
     app.include_router(__import__('engine.routes_admin', fromlist=['create_router']).create_router(cases))
     app.include_router(__import__('engine.routes_review', fromlist=['create_router']).create_router(cases, code))
     app.include_router(__import__('engine.routes_rewrite', fromlist=['create_router']).create_router(cases, code))
+    app.include_router(__import__('engine.routes_answers', fromlist=['create_router']).create_router(
+        cases, judge_factory=answer_judge_factory))
     app.include_router(__import__('engine.routes_assist', fromlist=['create_router']).create_router(cases, code))
     app.include_router(__import__('engine.routes_jobs', fromlist=['create_router']).create_router(jobs))
     app.include_router(__import__('engine.routes_intake', fromlist=['create_router']).create_router(cases, code, jobs=jobs))

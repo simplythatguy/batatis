@@ -21,6 +21,7 @@ from engine.tests.case_builder_fixtures import fact
 from engine.tests.test_accounts import signup, onboard
 from engine.tests.test_workspace import signature_image
 from engine.workspace import content_hash
+from engine.tests.download_fixtures import download
 
 
 def signed(case, role='owner'):
@@ -125,9 +126,8 @@ def test_export_route_appends_case_owned_saved_bytes(tmp_path):
                    fact('evidence.report.title', 'Stored report')]
     store.put(case)
     with TestClient(create_app(store=store)) as client:
-        result = client.post(f'/cases/{case.id}/export', json={'draft': True})
-    assert result.status_code == 200, result.text
-    reader = PdfReader(io.BytesIO(result.content))
+        (_name, _form), (_name, supporting) = download(client, f'/cases/{case.id}/export', draft=True)
+    reader = PdfReader(io.BytesIO(supporting))
     assert 'SYNTHETIC attached document page 2' in reader.pages[-1].extract_text()
     assert reader.outline[-1].title == 'Stored report'
 
@@ -280,3 +280,17 @@ def test_signing_in_the_app_counts_and_no_attachment_is_not_an_unread_attachment
     report = prepare_package(case, codes).policy.report
     assert 'signature:presence' not in items(report)
     assert not any('sign externally' in reason or 'signature date' in reason for reason in report.export_reasons)
+
+
+@pytest.mark.parametrize('answer', ['No representative', 'none', 'N/A'])
+def test_no_representative_means_the_owner_signs_alone(answer):
+    from engine.workspace import signers
+    case = sample_case(Codes())
+    reps = [f for f in case.facts if f.field in ('owner_rep_name', 'representative', 'applicant_name')]
+    assert reps, 'the sample case names a representative'
+    for fact in reps:
+        fact.value = answer
+    assert [s.role for s in signers(case)] == ['owner']
+    for fact in reps:
+        fact.value = 'Jordan Example'
+    assert [s.role for s in signers(case)] == ['owner', 'owner_rep']

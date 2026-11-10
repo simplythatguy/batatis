@@ -136,6 +136,8 @@ def plan_questions(*, known: set[str], prose: str, candidates: list[dict], confl
             continue
         if probe.field == 'product_scope' and role != 'manufacturer' and not any(word in low for word in probe.prose):
             continue
+        if probe.field == 'product_scope' and role != 'manufacturer' and 'municipal_address' in known:
+            continue                             # a named site is one building: the site variance route
         hits = [c['provision'] for c in candidates if any(str(c.get('provision', '')).startswith(p) for p in probe.prefixes)]
         mentioned = any(word in low for word in probe.prose)
         split = min(len(hits), max(0, len(candidates) - len(hits)))

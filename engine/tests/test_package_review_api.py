@@ -15,6 +15,7 @@ from engine.models import Case
 from engine.review import sessions as review_sessions
 from engine.store import CaseStore
 from engine.tests.case_builder_fixtures import acceptance_request, complete_case, fact, store_with_synthetic_files
+from engine.tests.download_fixtures import download
 from engine.tests.package_review_fixtures import (CLEAN_FORM, CLEAN_NARRATIVE, annotated_rationale_pdf,
                                                 covered_scan_pdf, package, repeated_rationale_pdf, text_pdf)
 from engine.tests.test_package_review_rationale import raster_rationale_pdf, split_rationale_pdf
@@ -306,10 +307,9 @@ def test_nbc_prose_rationale_survives_upload_and_http_export(scene, path, later_
         saved = store.get(case.id)
         saved.facts = [f for f in saved.facts if f.field != 'rationale'] + [fact('process.rationale', rationale)]
         store.put(saved)
-        exported = clients['owner'].post(f'/cases/{case.id}/export')
-        assert exported.status_code == 200, exported.text
-        uploads = [('official-prose.pdf', exported.content)]
-        source = 'official-prose.pdf'
+        # Both downloaded files: the passage is in the supporting documents, read as one package with the form.
+        uploads = download(clients['owner'], f'/cases/{case.id}/export', prefix='official-prose')
+        source = 'official-prose-supporting.pdf'
     else:
         source = 'applicant-rationale.pdf'
         uploads = package(drop=('Rationale',)) + [(source, text_pdf([
@@ -336,8 +336,7 @@ def test_official_blank_draft_cannot_mask_supplied_rationale(multi_source_scene,
     saved = store.get(case.id)
     saved.facts = [f for f in saved.facts if f.field not in ('rationale', 'process.rationale')]
     store.put(saved)
-    exported = clients['owner'].post(f'/cases/{case.id}/export', json={'draft': True})
-    assert exported.status_code == 200, exported.text
+    exported = download(clients['owner'], f'/cases/{case.id}/export', draft=True, prefix='official-blank-draft')
     saved = store.get(case.id)
     saved.status = 'submitted'
     store.put(saved)
@@ -346,7 +345,7 @@ def test_official_blank_draft_cannot_mask_supplied_rationale(multi_source_scene,
     route = f'/review/{case.id}/package-review' if linked else '/package-review'
     # The draft prints no rationale passage, but its visible administrative record marks the rationale
     # unanswered. On its own the draft reads as the same certain applicant gap the applicant sees.
-    alone = clients['reviewer'].post(route, files=multipart([('official-blank-draft.pdf', exported.content)]))
+    alone = clients['reviewer'].post(route, files=multipart(exported))
     assert alone.status_code == 201, alone.text
     session = alone.json()
     reading = next(f for f in session['fields'] if f['field'] == 'rationale')
@@ -358,7 +357,7 @@ def test_official_blank_draft_cannot_mask_supplied_rationale(multi_source_scene,
     assert item['text'] in session['information_request']['text']
     # Beside the applicant's supplied passage, in either order, the draft cannot mask it: the passage is read.
     rationale = 'NBC(AE) defines the benchmark; our proposed departure is described here.'
-    uploads = [('official-blank-draft.pdf', exported.content), ('supplied-rationale.pdf', text_pdf([
+    uploads = [*exported, ('supplied-rationale.pdf', text_pdf([
         'Rationale', rationale, 'Risk assessment', 'SYNTHETIC following process field.']))]
     if reverse:
         uploads.reverse()

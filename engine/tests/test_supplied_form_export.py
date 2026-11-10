@@ -219,7 +219,7 @@ def test_saved_answers_change_the_real_http_pdf_bytes(tmp_path):
         assert reader.metadata['/BatatisFormVersion'] == VERSION
         assert reader.metadata['/BatatisAttributionRows'] == '6'
         count = int(reader.metadata['/BatatisFormPages'])
-        assert count > 8 and count < len(reader.pages)
+        assert count > 8 and count == len(reader.pages)     # the form alone; its supporting documents are apart
         assert 'Part 4' in reader.pages[count - 2].extract_text()
         assert 'Professional Design' in reader.pages[count - 1].extract_text()
         assert set(reader.get_fields()) == {'Signature1', 'Signature2', 'Signature3', 'Signature4',

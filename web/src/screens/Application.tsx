@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EngineError, ExportBlockedError, engine } from "../api/client";
+import { EngineError, ExportBlockedError, engine, type ExportPart } from "../api/client";
 import { engineGeneration } from "../api/sync";
 import { DetailFields, ProcessFields } from "../case-parts";
 import { MissingItems } from "../completenessView";
@@ -101,7 +101,7 @@ export function useApplicationExport(isActive: () => boolean = () => true, signa
     });
   }
 
-  async function prepare(draft: boolean) {
+  async function prepare(draft: boolean, part: ExportPart = "form") {
     setDraftIntent(draft);
     setReasons([]);
     setTech("");
@@ -138,9 +138,10 @@ export function useApplicationExport(isActive: () => boolean = () => true, signa
       return;
     }
     setStage("preparing");
-    setStatusText(draft ? "Preparing your draft PDF…" : "Preparing your application PDF…");
+    const what = part === "supporting" ? "supporting documents" : draft ? "draft PDF" : "application PDF";
+    setStatusText(`Preparing your ${what}…`);
     try {
-      const got = await engine.exportPdf(caseId, draft, ctl.signal);
+      const got = await engine.exportPdf(caseId, draft, ctl.signal, part);
       if (ctl.signal.aborted) return;
       const url = URL.createObjectURL(got.blob);
       if (draft) {
@@ -159,7 +160,7 @@ export function useApplicationExport(isActive: () => boolean = () => true, signa
       a.remove();
       setFile({ url, name: got.filename, draft, downloadedAt: new Date(), notice: got.notice });
       setStage("ready");
-      setStatusText(draft ? "Your draft PDF is ready." : "Your application PDF is ready.");
+      setStatusText(part === "supporting" ? `Your ${draft ? "draft " : ""}supporting documents are ready.` : `Your ${what} is ready.`);
     } catch (e) {
       if (ctl.signal.aborted) return;
       if (e instanceof ExportBlockedError) {

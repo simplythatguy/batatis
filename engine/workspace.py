@@ -32,11 +32,16 @@ def content_hash(case: Case) -> str:
                                      separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+NO_REPRESENTATIVE = {'none', 'no representative', 'n/a', 'na', 'not applicable', 'owner only', 'no rep'}
+
+
 def signers(case: Case) -> list[WorkspaceSigner]:
     owner = confirmed_value(case, 'owner_name', 'owner', 'section_a.owner_name')
     representative = confirmed_value(case, 'owner_rep_name', 'representative', 'applicant_name')
     result = [WorkspaceSigner(role='owner', name=str(owner or ''))]
-    if representative and str(representative).strip() and 'owner_rep_name' not in not_applicable(case):
+    # "No representative" (the paperwork sheet's own choice) and its spellings mean the owner signs alone.
+    named = str(representative or '').strip()
+    if named and named.casefold().rstrip('.') not in NO_REPRESENTATIVE and 'owner_rep_name' not in not_applicable(case):
         result.append(WorkspaceSigner(role='owner_rep', name=str(representative)))
     return result
 

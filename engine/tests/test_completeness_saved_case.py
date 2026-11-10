@@ -384,8 +384,8 @@ def _complete_package(store, codes):
     case.jurisdiction = Jurisdiction(id='edmonton', name='City of Edmonton')
     case.facts += [fact(field, value) for field, value in {
         'owner_name': 'SYNTHETIC owner', 'request_date': '2026-10-21',
-        'owner_rep_name': 'SYNTHETIC representative', 'mailing_address': 'SYNTHETIC mailing address',
-        'municipal_address': 'SYNTHETIC project address', 'legal_description': 'SYNTHETIC lot block plan',
+        'owner_rep_name': 'SYNTHETIC representative', 'mailing_address': 'SYNTHETIC 100 mailing address',
+        'municipal_address': 'SYNTHETIC 100 project address', 'legal_description': 'SYNTHETIC lot 1 block 2 plan 3',
         'scope': 'site-specific', 'pathway': 'alternative',
         'process.rationale': 'SYNTHETIC applicant proposes a cladding departure using a comparison method.',
         'process.risk_assessment': 'SYNTHETIC cladding departure could affect occupants during a fire scenario.',

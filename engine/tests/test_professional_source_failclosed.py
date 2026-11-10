@@ -118,7 +118,7 @@ def test_qualified_professional_does_not_clear_a_missing_mandatory_source(packag
                    fact('professional.registration_number', 'SYNTHETIC-123'),
                    fact('professional_seal', 'SYNTHETIC applicant authentication metadata'),
                    fact('professional_name', 'SYNTHETIC engineer'),
-                   fact('professional.qualifications', 'SYNTHETIC stated qualifications')]
+                   fact('professional.qualifications', 'SYNTHETIC stated qualifications: P.Eng. with APEGA')]
     if withhold_source:
         _withhold(codes, 'B', '9.15.3.3.(2)', 'blank')
     result = professional_involvement(case, codes)
