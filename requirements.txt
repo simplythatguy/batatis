@@ -21,7 +21,7 @@ websockets>=15,<16  # Server-owned, bounded realtime voice relay; no browser pro
 psycopg[binary]>=3.2
 anthropic>=1.0
 PyJWT[crypto]>=2.10  # OIDC RS256 signature, issuer/audience/expiry validation
-pypdf>=6.0
+pypdf==6.21.4  # PDF text must reproduce the pinned CodeDB extraction hashes.
 pypdfium2>=5.14.0,<6  # Tightest pin: codedb build needs >=5.14.0,<6; engine and precedents need >=4.30
 reportlab>=4.0,<5  # BSD licence; appendix pages for the SCC form export
 
