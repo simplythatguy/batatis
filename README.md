@@ -2,7 +2,7 @@
 
 **Batatis helps builders in Calgary and Edmonton prepare a complete building-code variance application, and shows Safety Codes Officers what an application is missing. It finds the code articles that apply, fills in what the code says about them, and drafts the statements the form asks for. The builder checks the work. Batatis never says a design is safe; engineers and the officer decide.**
 
-Built at the Edmonton Unlimited hackathon (Alberta Building Codes Challenge), October to November 2026.
+Built by a team of 3 at the Edmonton Unlimited hackathon (Alberta Building Codes Challenge), October to November 2026.
 
 ## Watch it
 
