@@ -584,7 +584,7 @@ def test_eval_script_prints_in_sample_wilson_table(capsys):
     # The docs carry the pinned, measured receipt (124ef4d) instead of the live headline.
     receipt = ('At measured source `d479e82`, the shipped facts-only `rules_plus_unknown` agreed with '
                'model gold on 50/60 text-only dev cases (0 no outputs, 27 unknowns)')
-    for path in ('docs/api-contract.md', 'README.md'):
+    for path in ('docs/api-contract.md', 'docs/DEVELOPERS.md'):
         text = Path(path).read_text()
         assert receipt in text
         assert 'Unshipped `rules_only` had 55/60 dev agreement and 1 under-flag.' in text
